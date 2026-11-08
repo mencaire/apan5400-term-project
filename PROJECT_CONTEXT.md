@@ -55,7 +55,7 @@ Python is the implementation language and is not counted as one of the 3 technol
 - Layout follows cookiecutter-data-science + PySpark boilerplate patterns: `notebooks/01-04`, `src/nycstay/{config, extract, transform, quality, load, api, doctor}`, `sql/001_metadata_schema.sql`, `tests/`, `docker-compose.yml`, `Makefile`, `pyproject.toml` + `uv.lock`. Rationale and references: `docs/architecture.md`. Teammate setup: `docs/setup.md`.
 - Data lake: `data/raw` (immutable, dated folders) → `data/curated` (Parquet) → `data/gold` (Parquet, the hand-off to notebook 03). All paths live in `config.py`.
 - Raw data moved to `data/raw/inside_airbnb/nyc/{2026-09-14,2025-12-04}/` and `data/raw/nyc_311/2026-11-06/` (full 2020-present export, 16.3 GB, 44 columns). Data dictionary + API endpoint note moved to `docs/references/`.
-- Analysis window in `config.py`: **2024-09-15 to 2026-09-14** (SODA count Nov 7: 7,551,287 rows). The proposal doc still says 2024-01-01 to 2025-12-31.
+- Analysis window in `config.py`: **2024-09-15 to 2026-09-14** (SODA count Nov 7: 7,551,287 rows). The proposal doc uses this window since Nov 8.
 - Environment: Python 3.12 via uv (`make setup` = `uv sync`), MongoDB 7.0.14 + PostgreSQL 16.4 in Docker on host ports **27018 / 5433** (a Homebrew PostgreSQL already uses 5432 on this Mac), `make doctor` checks a machine. Windows teammates use WSL 2. Java 17 (Homebrew OpenJDK 17.0.21) installed Nov 7. `get_spark()` pins Spark's Python workers to the .venv interpreter (Homebrew Python 3.14 on PATH caused PYTHON_VERSION_MISMATCH).
 - Verified Nov 7: 32 tests pass (3 Spark tests skip without Java), ruff clean, notebook 01 ran end to end (run logged in PostgreSQL), notebooks 03 + 04 ran on synthetic gold data in throwaway databases. Nov 7 env check: all 35 tests pass incl. Spark; real listings clean to 29,918 rows (19,210 priced); a 20K-row 311 sample cleans to 19,648 rows, 98.6% matched to a neighbourhood. The 311 export is sorted newest first. Full notebook 02 not yet run.
 
@@ -102,7 +102,7 @@ Profiled Nov 5, 2026. Scraped Sep 14–15, 2026 (latest NYC snapshot, free). ~77
 ### NYC 311 download plan (superseded Nov 6–7: full bulk export downloaded; Spark filters it; `extract/nyc311.py` keeps the API path for checks/refreshes)
 - **Endpoint (SODA2, no login needed):** `https://data.cityofnewyork.us/resource/erm2-nwe9.csv` — same dataset as `.../erm2-nwe9.json`; only the extension sets the format. Use `.csv` for bulk download (smaller, Spark-friendly), `.json` for quick checks like row counts. SODA3 (`/api/v3/views/...`) requires authentication — not needed.
 - **Don't use the "Download file" button for everything:** all 23,008,706 rows × 45 columns ≈ 20 GB (measured ~900 bytes/row from a 5,000-row sample).
-- **Scope:** 2024-01-01 to 2025-12-31 to match the Airbnb period = **7,111,812 rows** (≈ 6.5 GB with all columns; much smaller with the 12 selected columns).
+- **Scope (superseded; the window is now 2024-09-15 to 2026-09-14):** 2024-01-01 to 2025-12-31 to match the Airbnb period = **7,111,812 rows** (≈ 6.5 GB with all columns; much smaller with the 12 selected columns).
 - **API field names** differ from the page's display names (e.g. "Problem (formerly Complaint Type)" → `complaint_type`). Selected: `unique_key, created_date, closed_date, agency, complaint_type, descriptor, status, incident_zip, borough, community_board, latitude, longitude`.
 - **Paging:** default limit is 1,000 rows per request, so page with `$limit` / `$offset` and `$order=unique_key` (stable order, no duplicates or gaps). Pass SoQL as `params`, not typed into the URL. Lower the page size to 100,000 if requests time out.
 - **App token (optional):** without one, requests may be throttled. Create a free token in the NYC Open Data developer portal, store it in `.env` as `SOCRATA_APP_TOKEN`, and send it as the `X-App-Token` header.
@@ -155,9 +155,10 @@ while True:
 - ~~Proposal rubric~~. Found Nov 5: Use Case & Data 30 · Technical Viability & Relevance 40 (≥3 course technologies with solid rationale) · Scalability 30 (future scalability, cloud computing resources and their costs). Submit as .ppt/.pptx or PDF.
 - Assign the 4 roles (e.g. ETL/Spark, data stores, Flask/demo, architecture/governance + agent). Names are in the proposal doc; mapping members to roles still TBD.
 - ~~Run the 311 extract and decide the join~~. Done Nov 7: full export downloaded; spatial join of lat/long to `neighbourhoods.geojson` in Spark (Shapely STRtree via `mapInPandas`).
-- Decide whether to update the proposal doc to the Sep 2024–Sep 2026 window.
+- ~~Decide whether to update the proposal doc to the Sep 2024–Sep 2026 window~~. Done Nov 8: the doc uses 2024-09-15 to 2026-09-14 (7,551,287 requests) and describes the 16.3 GB bulk export, with the SODA API only for row-count checks and refreshes.
 - Install Java 17 and run notebook 02 on the real data; then tune quality thresholds (e.g. 311 null-neighbourhood rate ≤ 10%).
 - ~~A full 311 CSV export may have been started~~. It finished: it's the 16.3 GB file in `data/raw/nyc_311/2026-11-06/`.
 
 ## Proposal draft
 - Written as a Claude Doc on Nov 5: https://claude.ai/artifact/V6phfBQ8Un2f3crHGoroko. Working title "NYC Stay Lens" (30+ night renters). Restructured Nov 5 into the 7 parts of docs/Project tips.docx: Executive summary, Introduction, General description, Specific requirements, Database engine (Postgres vs MySQL, MongoDB vs Cassandra), Data lake components (architecture, 3 lake configs, ETL, recovery/continuity), Data governance. These are followed by Scalability + AWS cost (~$35–105 demo / ~$320–570 production per month, unverified), Team roles + timeline, and Risks. All open questions are resolved.
+- The doc is the source of truth. `proposal/APAN 5400 Term Project Proposal.docx` and `.pdf` are exports of it (PDF on letter paper), last re-exported Nov 8. Edit the doc, then export again; don't edit the files by hand.
