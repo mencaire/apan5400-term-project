@@ -7,10 +7,10 @@ NOTEBOOKS := notebooks/01_extract.ipynb notebooks/02_transform_spark.ipynb noteb
 help:  ## List available commands
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-10s %s\n", $$1, $$2}'
 
-setup:  ## Create .venv from uv.lock (same versions for everyone), Jupyter kernel, .env
+setup:  ## Create .venv from uv.lock, Jupyter kernel, commit hooks, .env
 	uv sync --extra dev
 	.venv/bin/python -m ipykernel install --user --name nycstay --display-name "Python (nycstay)"
-	-.venv/bin/nbstripout --install  # needs a git repo; harmless to skip before `git clone`
+	.venv/bin/pre-commit install  # nbstripout + ruff + large-file check on every commit
 	@test -f .env || (cp .env.example .env && echo "Created .env from .env.example")
 
 doctor:  ## Check Python, Java, Docker, both databases, and raw data on this machine

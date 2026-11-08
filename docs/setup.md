@@ -1,120 +1,109 @@
 # Team setup guide
 
-Goal: every teammate runs **the same versions** of Python packages, MongoDB, PostgreSQL,
-and Spark, on macOS or Windows, with one checklist. Budget about 30 minutes, plus
-download time for the data.
+Repository (private): `git@github.com:mencaire/apan5400-term-project.git`
 
-## What is pinned, and where
+Everyone gets the same Python packages, databases, and Spark version. Budget about 30
+minutes, plus time to copy the data.
 
-| Piece | How it is kept the same for everyone | File |
-|---|---|---|
-| Python 3.12 | uv reads it and installs it if missing | `.python-version` |
-| Python packages (PySpark 4.0, pymongo, Flask…) | exact versions locked, installed with `uv sync` | `uv.lock` |
-| MongoDB 7.0.14, PostgreSQL 16.4 | Docker images pinned to exact tags; nobody installs them locally | `docker-compose.yml` |
-| Database schema | applied automatically on first start | `sql/001_metadata_schema.sql` |
-| Ports, users, passwords | one template, copied to a private `.env` | `.env.example` |
-| Java 17 (for Spark) | installed once per laptop (step 2) | n/a |
+## 1. Install these once
 
-You do **not** install MongoDB or PostgreSQL yourself. Docker runs them in containers.
-Their data lives in Docker volumes on your laptop, so each teammate has a private copy
-and nobody can break anyone else's database.
+| Tool | Why | macOS | Windows |
+|---|---|---|---|
+| WSL 2 (Windows only) | Spark and `make` work properly only in a Linux shell | n/a | `wsl --install` in an admin PowerShell, reboot, then do **every step below inside Ubuntu** |
+| Git + make | clone the repo, run project commands | `xcode-select --install` | `sudo apt update && sudo apt install -y git make` |
+| [Docker Desktop](https://www.docker.com/products/docker-desktop/) | runs MongoDB and PostgreSQL | install, open once | install, turn on Settings → Resources → WSL integration → Ubuntu |
+| [uv](https://docs.astral.sh/uv/) | installs Python 3.12 and the locked packages | `brew install uv` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
+| Java 17 | needed by Spark (notebook 02) | `brew install openjdk@17`, then `sudo ln -sfn $(brew --prefix)/opt/openjdk@17/libexec/openjdk.jdk /Library/Java/JavaVirtualMachines/openjdk-17.jdk` | `sudo apt install -y openjdk-17-jre-headless` |
 
-## 1. Install the tools
+**Not needed:** Python, MongoDB, PostgreSQL, or pip installs. uv and Docker handle them.
 
-| | macOS | Windows |
-|---|---|---|
-| Shell | Terminal | **WSL 2 (Ubuntu)**: `wsl --install` in an admin PowerShell, then reboot. Do every later step *inside* Ubuntu, and clone the repo under `~/`, not `/mnt/c/` (much faster). |
-| Docker | [Docker Desktop](https://www.docker.com/products/docker-desktop/) | Docker Desktop with "Use the WSL 2 based engine" and WSL integration for Ubuntu turned on |
-| uv | `brew install uv` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
-| make, git | `xcode-select --install` | `sudo apt update && sudo apt install -y make git` |
+## 2. Get access to the repo
 
-Why WSL on Windows: Spark on native Windows needs extra Hadoop binaries (`winutils.exe`),
-and `make` is missing there. Inside WSL, the setup is the same as on Linux and macOS.
+1. Accept the GitHub invitation (from the email, or at https://github.com/notifications).
+   It expires after 7 days.
+2. Let GitHub recognise your laptop over SSH. Skip this if `ssh -T git@github.com`
+   already greets you by name.
+   ```bash
+   ssh-keygen -t ed25519 -C "you@example.com"   # press Enter to accept the defaults
+   cat ~/.ssh/id_ed25519.pub                     # copy the printed line
+   ```
+   On GitHub: **Settings → SSH and GPG keys → New SSH key**, paste the line, save. Then
+   run `ssh -T git@github.com` and answer `yes` once.
 
-## 2. Install Java 17 (Spark needs it)
-
-| macOS | Windows (inside WSL) |
-|---|---|
-| `brew install openjdk@17` and then `sudo ln -sfn $(brew --prefix)/opt/openjdk@17/libexec/openjdk.jdk /Library/Java/JavaVirtualMachines/openjdk-17.jdk` | `sudo apt install -y openjdk-17-jre-headless` |
-
-Check with `java -version`. It should print version 17 or 21.
-
-## 3. Get the code and the environment
+## 3. Clone and set up
 
 ```bash
-git clone <repo-url> apan5400-term-project && cd apan5400-term-project
-make setup     # .venv from uv.lock, Jupyter kernel "Python (nycstay)", .env from template
-make up        # starts MongoDB and PostgreSQL in Docker (first run pulls ~1.6 GB of images)
-make doctor    # checks everything below and tells you how to fix what fails
+git clone git@github.com:mencaire/apan5400-term-project.git
+cd apan5400-term-project
+make setup     # .venv from uv.lock, Jupyter kernel "Python (nycstay)", commit hooks, .env
+make up        # MongoDB + PostgreSQL in Docker (first run downloads ~1.6 GB of images)
+make doctor    # checks everything; each failed line says how to fix it
 ```
 
-Expected `make doctor` output on a ready machine: `OK` on every line. MongoDB shows `WARN
-... empty` until notebook 03 has run, and that is fine.
+On a ready machine every line is `OK`. MongoDB shows `WARN ... empty` until notebook 03
+has run, which is expected.
 
-## 4. Ports and passwords
-
-The containers are published on **5433 (PostgreSQL)** and **27018 (MongoDB)**, not the
-usual 5432 and 27017. Many laptops already run a local PostgreSQL or MongoDB on the
-default ports. If they did, `localhost:5432` would reach that server instead of ours,
-which gives confusing errors like `role "nycstay" does not exist`. If 5433 or 27018 is
-also taken, change `POSTGRES_PORT` or `MONGO_PORT` in your `.env` and run `make up` again.
-
-The passwords in `.env` only protect databases on your own laptop and are never
-committed, so the default `change-me` is fine. If you change a password **after** the
-first `make up`, run `make reset-db`. The volume keeps the old password otherwise.
-
-## 5. Get the data (not in git)
+## 4. Get the data (not in git)
 
 | Data | Size | How |
 |---|---|---|
-| Inside Airbnb, snapshots 2026-09-14 and 2025-12-04 | ~330 MB | Notebook 01 downloads them into `data/raw/inside_airbnb/nyc/<date>/` |
-| NYC 311 export, 2020 to present, downloaded 2026-11-06 | 16 GB | Copy it from the team drive into `data/raw/nyc_311/2026-11-06/`. Do not re-export it: a new export has different rows, and our numbers would no longer match. |
+| NYC 311 export (2020-present, downloaded 2026-11-06) | 16 GB | Copy from the team drive into `data/raw/nyc_311/2026-11-06/`. Don't re-export it: a new export has different rows and our numbers would no longer match. |
+| Inside Airbnb snapshots 2026-09-14 and 2025-12-04 | ~330 MB | Notebook 01 downloads them |
 
-Raw files are never edited. See [data/README.md](../data/README.md).
+**App-only shortcut:** one person runs notebooks 01-02 and shares `data/gold/` (a few MB)
+on the team drive. Others copy it into their own `data/gold/` and run only notebook 03.
+That path needs neither Java nor the 16 GB file.
 
-**Shortcut for teammates who work on the app, not the pipeline:** one person runs
-notebooks 01-02 (Spark, 16 GB input) and shares the folder `data/gold/` (a few MB) on the
-team drive. Everyone else copies it into their own `data/gold/` and runs only notebook
-03 to fill their local MongoDB and PostgreSQL. You do not need Java or the 311 file for
-that path.
-
-## 6. Daily use
+## 5. Daily use
 
 | Command | What it does |
 |---|---|
-| `make up` / `make down` | start or stop the databases (data is kept) |
-| `make lab` | JupyterLab; pick the kernel "Python (nycstay)" |
-| `make serve` | API and web page at http://localhost:5000 |
-| `make mongo-shell`, `make psql` | database shells inside the containers |
+| `git pull`, then `make setup` | get teammates' changes (re-syncs packages if `uv.lock` changed) |
+| `make up` / `make down` | start / stop the databases (data is kept) |
+| `make lab` | JupyterLab; run notebooks 01 → 04 with kernel "Python (nycstay)" |
+| `make serve` | web app at http://localhost:5000 |
 | `make test`, `make lint` | run before every push |
+| `make mongo-shell`, `make psql` | database shells inside the containers |
 | `make reset-db` | wipe both databases, then re-run notebook 03 |
 
-GUI clients (optional):
-- MongoDB Compass: `mongodb://nycstay:change-me@localhost:27018/?authSource=admin`
-- DBeaver or pgAdmin: host `localhost`, port `5433`, database, user, and password from `.env`
+Optional GUIs: MongoDB Compass with
+`mongodb://nycstay:change-me@localhost:27018/?authSource=admin`; DBeaver or pgAdmin with
+host `localhost`, port `5433`, and the user, password, and database from `.env`.
 
-## 7. Team rules that keep environments identical
+## 6. Team rules
 
-1. Add a package with `uv add <name>` (or `uv add --optional dev <name>`). This updates
-   `pyproject.toml` and `uv.lock` together. Commit both. Teammates run `make setup` after
-   pulling.
-2. Never `pip install` into the project's `.venv` by hand. It drifts from the lock file.
-3. Change a database version only in `docker-compose.yml`, in its own commit, and tell the
-   team. Everyone then runs `make reset-db` and notebook 03.
-4. Schema changes go in a new numbered file in `sql/` (`002_...sql`) and must be safe to
-   run twice. Every notebook run applies the schema, so a teammate's existing database
-   picks the change up.
-5. Notebook outputs are stripped on commit (nbstripout), so diffs stay readable and data
-   never lands in git.
+1. Work on a branch (`git switch -c feature/<topic>`), push it, open a pull request into
+   `main`, and get one review.
+2. Add packages only with `uv add <name>` (dev tools: `uv add --optional dev <name>`), and
+   commit `pyproject.toml` and `uv.lock` together. Never `pip install` into `.venv`.
+3. Never commit `data/` or `.env` (`.gitignore` already blocks them). Commit hooks strip
+   notebook outputs, format code with ruff, and reject files over 5 MB. If a hook changes
+   a file, the commit stops: run `git add .` and commit again.
+4. Database versions change only in `docker-compose.yml`, announced to the team. Schema
+   changes go in a new `sql/00N_*.sql` file that is safe to run twice.
 
 ## Troubleshooting
 
 | Symptom | Fix |
 |---|---|
-| `Unable to locate a Java Runtime` / Spark `JAVA_GATEWAY_EXITED` | Step 2; open a new terminal afterwards |
-| `connection refused` on 5433/27018 | `make up`; Docker Desktop must be running |
-| `password authentication failed` | You changed `.env` after the first start: `make reset-db` |
-| `role "nycstay" does not exist` | Another PostgreSQL owns the port: set a free `POSTGRES_PORT` |
-| Spark `OutOfMemoryError` | Set `SPARK_DRIVER_MEMORY=4g` in `.env` on 8 GB laptops; close other apps |
-| Notebook can't import `nycstay` | Kernel is wrong: choose "Python (nycstay)" |
-| Apple Silicon image warnings | None expected: both images are multi-arch |
+| `Permission denied (publickey)` on clone | Step 2: add your SSH key; accept the invitation first |
+| `Repository not found` | Invitation not accepted yet, or you're signed in to a different GitHub account |
+| `Unable to locate a Java Runtime` / Spark `JAVA_GATEWAY_EXITED` | Install Java 17 (step 1), open a new terminal |
+| `connection refused` on 5433 / 27018 | Start Docker Desktop, then `make up` |
+| `role "nycstay" does not exist` | Another PostgreSQL uses the port: set a free `POSTGRES_PORT` in `.env`, `make up` |
+| `password authentication failed` | `.env` changed after the first start: `make reset-db` |
+| Spark `OutOfMemoryError` | Set `SPARK_DRIVER_MEMORY=4g` in `.env` on 8 GB laptops |
+| Notebook can't import `nycstay` | Choose the kernel "Python (nycstay)" |
+
+## Why the setup is identical for everyone
+
+| Piece | Pinned by |
+|---|---|
+| Python 3.12 | `.python-version` (uv installs it) |
+| Python packages | `uv.lock` (`make setup` runs `uv sync`) |
+| MongoDB 7.0.14, PostgreSQL 16.4 | exact image tags in `docker-compose.yml` |
+| Database schema | `sql/001_metadata_schema.sql`, applied automatically |
+| Ports and passwords | `.env.example` → your private `.env`. Ports are 5433 / 27018 so they never clash with a database already installed on your laptop. The default password `change-me` only protects your local containers. |
+
+Each teammate's databases live in Docker volumes on their own laptop, so nobody can break
+anyone else's data.

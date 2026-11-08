@@ -41,22 +41,25 @@ Design rationale and the alternatives we compared are in [docs/architecture.md](
 └── uv.lock                     Exact package versions (everyone installs the same)
 ```
 
-## Quick start
+## Setup
 
-Prerequisites: [uv](https://docs.astral.sh/uv/), Docker Desktop, and **Java 17+ for
-Spark**. Windows teammates work inside WSL 2. The full checklist for each OS is in
+**Install once:** Git, [Docker Desktop](https://www.docker.com/products/docker-desktop/),
+[uv](https://docs.astral.sh/uv/), and Java 17 (for Spark). You do not install Python,
+MongoDB, or PostgreSQL yourself: uv installs Python 3.12 and Docker runs both databases.
+On Windows, do everything inside WSL 2. Exact install commands for each OS are in
 **[docs/setup.md](docs/setup.md)**.
 
 ```bash
-make setup      # .venv from uv.lock (identical versions for everyone), kernel, .env
-make up         # start MongoDB 7.0 (port 27018) and PostgreSQL 16 (port 5433) in Docker
-make doctor     # verify Python, Java, Docker, databases, raw data
-make test       # unit tests
-make lab        # open the notebooks; run 01 -> 04 in order
+git clone git@github.com:mencaire/apan5400-term-project.git
+cd apan5400-term-project
+make setup      # Python env from uv.lock, Jupyter kernel, commit hooks, .env
+make up         # MongoDB 7.0 (port 27018) + PostgreSQL 16 (port 5433) in Docker
+make doctor     # every line should say OK
 ```
 
-Then put the raw data in place ([docs/setup.md](docs/setup.md#5-get-the-data-not-in-git)). After notebooks
-01-03 have run once, `make serve` starts the app at http://localhost:5000.
+Then copy the 311 export from the team drive into `data/raw/nyc_311/2026-11-06/`, run
+`make lab`, and run the notebooks 01 → 04 in order (choose the kernel "Python (nycstay)").
+`make serve` starts the web app at http://localhost:5000.
 
 ## How we work
 
@@ -68,7 +71,7 @@ Then put the raw data in place ([docs/setup.md](docs/setup.md#5-get-the-data-not
 - **Every run is logged.** Notebooks record their run and quality checks in PostgreSQL
   (`etl_run`, `dq_check`) and stop if a check fails.
 - **Git:** branch per task (`feature/<topic>`), pull request into `main`, one reviewer.
-  `nbstripout` strips outputs on commit. Never commit `data/` or `.env`.
+  Commit hooks strip notebook outputs and run ruff. Never commit `data/` or `.env`.
 
 | Area | Owner | Main files |
 | --- | --- | --- |

@@ -50,7 +50,7 @@ def check_python() -> Check:
 def check_java() -> Check:
     result = _run(["java", "-version"])
     if result is None or result.returncode != 0:
-        return Check("Java 17+ (Spark)", "FAIL", "not found; see docs/setup.md step 2")
+        return Check("Java 17+ (Spark)", "FAIL", "not found; see docs/setup.md step 1")
     match = re.search(r'version "(\d+)', result.stderr + result.stdout)
     major = int(match.group(1)) if match else 0
     if major < 17:
@@ -139,7 +139,7 @@ def check_311_data() -> Check:
         return Check(
             "NYC 311 export",
             "WARN",
-            f"no CSV in {folder.relative_to(PROJECT_ROOT)}; see docs/setup.md step 5",
+            f"no CSV in {folder.relative_to(PROJECT_ROOT)}; see docs/setup.md step 4",
         )
     return Check("NYC 311 export", "OK", f"{files[0].stat().st_size / 1e9:.1f} GB")
 
