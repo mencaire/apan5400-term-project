@@ -1,0 +1,29 @@
+# Data never goes into git: every member rebuilds it with notebooks 01-03.
+data/**
+!data/**/
+!data/README.md
+!data/**/.gitkeep
+
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+
+# Jupyter and Spark
+.ipynb_checkpoints/
+spark-warehouse/
+metastore_db/
+derby.log
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/

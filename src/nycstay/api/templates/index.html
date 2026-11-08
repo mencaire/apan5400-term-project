@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NYC Stay Lens</title>
+  <style>
+    :root { --ink:#1f1f1d; --muted:#6b6a66; --line:#e3e1db; --bg:#fafaf7; --card:#fff; --accent:#2563c9; --accent-soft:#e8f0fc; }
+    * { box-sizing: border-box; }
+    body { margin:0; font:15px/1.5 system-ui, sans-serif; color:var(--ink); background:var(--bg); }
+    header { display:flex; justify-content:space-between; align-items:center; padding:12px 20px; background:var(--card); border-bottom:1px solid var(--line); }
+    header h1 { font-size:18px; margin:0; } header small { color:var(--muted); margin-left:8px; }
+    .status { font-size:13px; color:var(--muted); }
+    .filters { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px 20px; padding:16px 20px; background:var(--card); border-bottom:1px solid var(--line); }
+    .filters label { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--muted); }
+    .filters input[type=range], .filters select { flex:1; }
+    main { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); }
+    @media (max-width: 760px) { main { grid-template-columns:1fr; } }
+    #list { border-right:1px solid var(--line); }
+    .row { display:grid; grid-template-columns:28px 1fr 110px; gap:12px; padding:10px 16px; border-bottom:1px solid var(--line); cursor:pointer; background:var(--card); }
+    .row:hover, .row.selected { background:var(--accent-soft); }
+    .chip { display:inline-block; font-size:12px; padding:1px 8px; margin:4px 4px 0 0; border-radius:6px; background:var(--bg); color:var(--muted); }
+    .bar { height:6px; background:var(--line); border-radius:3px; } .bar > div { height:6px; background:var(--accent); border-radius:3px; }
+    #detail { padding:16px 20px; }
+    .months { display:flex; align-items:flex-end; gap:2px; height:80px; margin:6px 0 14px; }
+    .months div { flex:1; background:var(--accent); border-radius:2px 2px 0 0; }
+    .listing { border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin-bottom:6px; background:var(--card); }
+    .muted { color:var(--muted); font-size:13px; } .error { color:#b42318; padding:16px; }
+  </style>
+</head>
+<body>
+<header>
+  <div><h1 style="display:inline">NYC Stay Lens</h1><small>for stays of 30+ nights</small></div>
+  <div class="status" id="status">Checking pipeline status…</div>
+</header>
+
+<section class="filters">
+  <label>Max price <input type="range" id="max_price" min="50" max="500" step="10" value="250"><span id="max_price_out">$250</span></label>
+  <label>Room type
+    <select id="room_type">{% for rt in room_types %}<option>{{ rt }}</option>{% endfor %}</select>
+  </label>
+  <label>Quiet <input type="range" id="w_livability" min="0" max="5" value="4"></label>
+  <label>Low cost <input type="range" id="w_cost" min="0" max="5" value="3"></label>
+  <label>Reviews <input type="range" id="w_reviews" min="0" max="5" value="2"></label>
+  <label>Availability <input type="range" id="w_availability" min="0" max="5" value="2"></label>
+</section>
+
+<main>
+  <div id="list"></div>
+  <div id="detail" class="muted">Pick a neighbourhood to see its complaint trend and listings.</div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const money = (v) => v == null ? "–" : "$" + Math.round(v);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let selected = null;
+
+async function getJSON(url) {
+  const res = await fetch(url);
+  const body = await res.json();
+  if (!res.ok) throw new Error(body.error || res.statusText);
+  return body;
+}
+
+function params() {
+  const p = new URLSearchParams({ room_type: $("room_type").value, max_price: $("max_price").value });
+  for (const w of ["w_cost", "w_availability", "w_reviews", "w_livability"]) p.set(w, $(w).value);
+  return p;
+}
+
+async function loadRanking() {
+  $("max_price_out").textContent = "$" + $("max_price").value;
+  try {
+    const rows = await getJSON("/api/neighbourhoods?" + params());
+    $("list").innerHTML = rows.length ? rows.map((r, i) => `
+      <div class="row ${r._id === selected ? "selected" : ""}" data-id="${esc(r._id)}">
+        <span class="muted">${i + 1}</span>
+        <div><strong>${esc(r.name)}</strong> <span class="muted">${esc(r.borough)}</span><br>
+          <span class="chip">${money(r.median_price)}/night</span>
+          <span class="chip">${Math.round(r.complaints_per_100)} complaints/100 listings</span>
+          <span class="chip">★ ${r.avg_review_score?.toFixed(2) ?? "–"}</span></div>
+        <div><div style="text-align:right">${r.match_score}</div><div class="bar"><div style="width:${r.match_score}%"></div></div></div>
+      </div>`).join("") : `<p class="muted" style="padding:16px">No neighbourhood fits these filters. Raise the max price.</p>`;
+    document.querySelectorAll(".row").forEach((el) => el.onclick = () => showDetail(el.dataset.id));
+    if (!selected && rows.length) showDetail(rows[0]._id);
+  } catch (err) {
+    $("list").innerHTML = `<p class="error">Couldn't load rankings: ${esc(err.message)}</p>`;
+  }
+}
+
+async function showDetail(id) {
+  selected = id;
+  document.querySelectorAll(".row").forEach((el) => el.classList.toggle("selected", el.dataset.id === id));
+  try {
+    const n = await getJSON(`/api/neighbourhoods/${encodeURIComponent(id)}`);
+    const months = n.complaints_monthly || [];
+    const totals = months.map((m) => m.noise + m.sanitation + m.heat_hot_water + m.rodents_pests + m.other);
+    const top = Math.max(1, ...totals);
+    const listings = await getJSON("/api/listings?" + new URLSearchParams({
+      neighbourhood: n.name, room_type: $("room_type").value, max_price: $("max_price").value, limit: 5 }));
+    $("detail").classList.remove("muted");
+    $("detail").innerHTML = `
+      <h2 style="margin:0;font-size:18px">${esc(n.name)}</h2>
+      <p class="muted" style="margin:2px 0 12px">${esc(n.borough)} · ${n.n_listings} listings · ${Math.round(100 * n.registered_share)}% registered</p>
+      <div class="muted">311 complaints per month</div>
+      <div class="months">${totals.map((t) => `<div style="height:${Math.round(80 * t / top)}px" title="${t}"></div>`).join("")}</div>
+      <div class="muted" style="margin-bottom:6px">Listings that fit</div>
+      ${listings.map((l) => `<div class="listing"><strong>${esc(l.name)}</strong> <span style="float:right">${money(l.price)}</span><br>
+        <span class="muted">${l.minimum_nights}-night min · ${esc(l.room_type)}</span></div>`).join("") || '<p class="muted">No listings fit these filters.</p>'}`;
+  } catch (err) {
+    $("detail").innerHTML = `<p class="error">Couldn't load this neighbourhood: ${esc(err.message)}</p>`;
+  }
+}
+
+async function loadStatus() {
+  try {
+    const runs = await getJSON("/api/pipeline/status");
+    const ok = runs.length && runs.every((r) => r.status === "succeeded" && r.n_failed === 0);
+    const snapshot = runs.find((r) => r.source_snapshot)?.source_snapshot;
+    $("status").textContent = `${snapshot ? "Data: " + String(snapshot).slice(5, 16) + " · " : ""}pipeline ${ok ? "OK" : "needs attention"}`;
+  } catch { $("status").textContent = "Pipeline status unavailable"; }
+}
+
+document.querySelectorAll(".filters input, .filters select").forEach((el) => el.addEventListener("change", () => { selected = null; loadRanking(); }));
+loadRanking();
+loadStatus();
+</script>
+</body>
+</html>

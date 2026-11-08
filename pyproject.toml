@@ -1,0 +1,57 @@
+[project]
+name = "nycstay"
+version = "0.1.0"
+description = "NYC Stay Lens: neighbourhood insights for 30+ night renters (APAN 5400 term project)"
+readme = "README.md"
+requires-python = ">=3.11,<3.13"
+authors = [
+    { name = "Minqi Peng" },
+    { name = "Jinglin Zhu" },
+    { name = "Haosheng Cao" },
+    { name = "Pinrui Chen" },
+]
+dependencies = [
+    "pyspark>=4.0,<4.1",      # big data transforms (needs Java 17+)
+    "pandas>=2.2",
+    "pyarrow>=16",
+    "shapely>=2.0",           # point-in-polygon for the 311 -> neighbourhood join
+    "requests>=2.32",
+    "python-dotenv>=1.0",
+    "pymongo>=4.8",           # main serving store
+    "psycopg[binary]>=3.2",   # metadata / reporting store
+    "flask>=3.0",             # REST API + web UI
+]
+
+[project.optional-dependencies]
+dev = [
+    "jupyterlab>=4.2",
+    "ipykernel>=6.29",
+    "nbformat>=5.10",
+    "nbconvert>=7.16",
+    "nbstripout>=0.7",
+    "pytest>=8.2",
+    "ruff>=0.6",
+    "pre-commit>=3.7",
+]
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/nycstay"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = [
+    "spark: needs a local Spark session (Java 17+); skipped when Java is missing",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-include = ["*.ipynb"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
