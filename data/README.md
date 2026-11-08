@@ -16,12 +16,16 @@ data/
 
 ## Getting the raw files
 
-**Inside Airbnb:** `nycstay.extract.airbnb.download_snapshot("2026-09-14")` (notebook 01)
-downloads into the right folder. Inside Airbnb only keeps recent snapshots online, so get
-the 2025-12-04 files from a teammate.
+**Team members:** download `inside_airbnb.zip` and `nyc_311.zip` from the
+[team Drive folder](https://drive.google.com/drive/folders/1D2O5Dr_J4bjW5INxzdQiNBDm6fd3txh7?usp=sharing),
+put them in `data/raw/`, and unzip them there. See [Get the data](../README.md#get-the-data).
 
-**NYC 311:** on the [dataset page](https://data.cityofnewyork.us/Social-Services/311-Service-Requests-from-2010-to-Present/erm2-nwe9),
-choose Export -> CSV and save the file into `raw/nyc_311/<download date>/`. Then set
-`NYC311_EXPORT_DATE` in `src/nycstay/config.py`. Spark filters it to the analysis window.
+**Where the files originally came from** (only for a new, deliberate refresh):
+- Inside Airbnb: `nycstay.extract.airbnb.download_snapshot("<date>")` downloads a snapshot
+  into the right folder. Only recent snapshots stay online.
+- NYC 311: on the [dataset page](https://data.cityofnewyork.us/Social-Services/311-Service-Requests-from-2020-to-Present/erm2-nwe9/about_data),
+  Export → CSV, saved into `raw/nyc_311/<download date>/`, then set `NYC311_EXPORT_DATE`
+  in `src/nycstay/config.py`. Spark filters it to the analysis window.
 
-Rule: a new download goes into a new dated folder. Never overwrite or edit raw files.
+Rule: a new download goes into a new dated folder, agreed with the team. Never overwrite
+or edit raw files.

@@ -45,10 +45,23 @@ has run, which is expected.
 
 ## 4. Get the data (not in git)
 
-| Data | Size | How |
-|---|---|---|
-| NYC 311 export (2020-present, downloaded 2026-11-06) | 16 GB | Copy from the team drive into `data/raw/nyc_311/2026-11-06/`. Don't re-export it: a new export has different rows and our numbers would no longer match. |
-| Inside Airbnb snapshots 2026-09-14 and 2025-12-04 | ~330 MB | Notebook 01 downloads them |
+Download `inside_airbnb.zip` (0.3 GB) and `nyc_311.zip` (2.8 GB, 16.3 GB unzipped) from
+the [team Drive folder](https://drive.google.com/drive/folders/1D2O5Dr_J4bjW5INxzdQiNBDm6fd3txh7?usp=sharing)
+into `data/raw/`, then unzip them there:
+
+```bash
+cd data/raw
+unzip inside_airbnb.zip -x '__MACOSX/*'
+unzip nyc_311.zip -x '__MACOSX/*'
+cd ../..
+make doctor    # both raw-data lines should say OK
+```
+
+Each zip contains its own folder, so this creates `data/raw/inside_airbnb/nyc/<date>/`
+and `data/raw/nyc_311/2026-11-06/`. Needs ~20 GB free. Details, Windows steps, and rules
+are in the README section [Get the data](../README.md#get-the-data). Don't download the
+sources yourself: a new 311 export has different rows and our numbers would no longer
+match.
 
 **App-only shortcut:** one person runs notebooks 01-02 and shares `data/gold/` (a few MB)
 on the team drive. Others copy it into their own `data/gold/` and run only notebook 03.

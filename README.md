@@ -47,6 +47,7 @@ Design rationale and the alternatives we compared are in [docs/architecture.md](
 ├── data/                    not in git; see data/README.md
 ├── docs/                    architecture.md, setup.md, course docs
 ├── proposal/                proposal deck and write-up
+├── CLAUDE.md                project rules for AI coding assistants
 ├── docker-compose.yml       MongoDB 7.0 + PostgreSQL 16, pinned
 ├── Makefile                 setup, up, doctor, test, serve, ...
 ├── pyproject.toml           dependencies and tool settings
@@ -69,9 +70,52 @@ make up         # MongoDB (port 27018) + PostgreSQL (port 5433) in Docker
 make doctor     # every line should say OK
 ```
 
-Then copy the 311 export from the team drive into `data/raw/nyc_311/2026-11-06/`, run
-`make lab`, and run the notebooks 01 → 04 in order (choose the kernel "Python (nycstay)").
-`make serve` starts the web app at http://localhost:5000.
+Then [get the data](#get-the-data) (below), run `make lab`, and run the notebooks
+01 → 04 in order (choose the kernel "Python (nycstay)"). `make serve` starts the web app
+at http://localhost:5000.
+
+## Get the data
+
+The raw data is not in git. Download both zip files from the team Google Drive folder:
+**[APAN 5400 raw data](https://drive.google.com/drive/folders/1D2O5Dr_J4bjW5INxzdQiNBDm6fd3txh7?usp=sharing)**
+
+| Zip | Size (zipped → unzipped) | Contents |
+|---|---|---|
+| `inside_airbnb.zip` | 0.3 GB → 0.4 GB | Airbnb snapshots 2026-09-14 and 2025-12-04 |
+| `nyc_311.zip` | 2.8 GB → 16.3 GB | 311 export, 2020-present, downloaded 2026-11-06 |
+
+You need about **20 GB of free disk space**. Google Drive may warn that it can't scan
+large files for viruses; click **Download anyway**.
+
+Move both zips into `data/raw/` in your clone, then unzip them there:
+
+```bash
+cd data/raw
+unzip inside_airbnb.zip -x '__MACOSX/*'
+unzip nyc_311.zip -x '__MACOSX/*'      # takes a few minutes
+cd ../..
+make doctor            # "Inside Airbnb raw files" and "NYC 311 export" say OK
+```
+
+The `-x` part skips the hidden `__MACOSX` folder that macOS adds to zips. Each zip
+already contains its folder, so you end up with:
+
+```
+data/raw/
+├── inside_airbnb/nyc/2026-09-14/   listings, calendar, reviews, neighbourhoods
+├── inside_airbnb/nyc/2025-12-04/   same files, older snapshot
+└── nyc_311/2026-11-06/             311_Service_Requests_..._20261106.csv
+```
+
+After `make doctor` says OK, you can delete the two `.zip` files to free 3 GB.
+
+- **Use these files; don't download your own.** A new 311 export contains different
+  rows, and Inside Airbnb removes old snapshots, so everyone's results would differ.
+- **Never edit or rename anything in `data/raw/`.** The notebooks read it as-is.
+- **Windows (WSL):** install unzip once (`sudo apt install -y unzip`). Move the zips from
+  your Windows Downloads folder into WSL with
+  `mv /mnt/c/Users/<windows-user>/Downloads/*.zip ~/apan5400-term-project/data/raw/`.
+- **Can't open the Drive link?** Ask Minqi to share the folder with your account.
 
 ## How we work
 
