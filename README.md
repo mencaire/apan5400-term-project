@@ -161,9 +161,29 @@ git merge origin/main   # fix conflicts, then git add . / git commit / git push
 Conflicts stay rare when each person edits the notebooks and modules they own (table
 above).
 
+## Analysis period
+
+**311 complaints: 2024-09-15 to 2026-09-14** (24 months, 7,551,287 requests by the NYC
+Open Data API count). The period ends on the date of the Inside Airbnb snapshot we
+build on (**2026-09-14**), so complaints and listings describe the same moment.
+
+- **Ends on the snapshot date:** complaints after it would describe a later city than
+  the listings, prices, and reviews show.
+- **Two full years:** each season counts twice (including two heating seasons), so one
+  unusual summer or winter doesn't decide a neighbourhood's score.
+- **One set of rules:** NYC's short-term rental law (Local Law 18) has been enforced
+  since September 2023, so the whole period falls under the rules the listings reflect.
+
+The full 2020-present export stays unchanged in `data/raw/nyc_311/`; notebook 02 keeps
+only this period. The dates are set once, as `WINDOW_START` and `WINDOW_END` in
+`src/nycstay/config.py`. In monthly charts, September 2024 and September 2026 are half
+months.
+
 ## Data and licenses
 
-- [Inside Airbnb](https://insideairbnb.com/get-the-data/) NYC snapshots 2026-09-14 and
-  2025-12-04, CC BY 4.0. Host and reviewer names are dropped; host ids are hashed.
-- [NYC 311 Service Requests](https://data.cityofnewyork.us/Social-Services/311-Service-Requests-from-2010-to-Present/erm2-nwe9),
-  NYC Open Data terms of use. Analysis window: 2024-09-15 to 2026-09-14.
+- [Inside Airbnb](https://insideairbnb.com/get-the-data/) NYC snapshots 2026-09-14
+  (primary: prices, scores, listing pages) and 2025-12-04 (comparison only; published
+  without prices), CC BY 4.0. Host and reviewer names are dropped; host ids are hashed.
+- [NYC 311 Service Requests from 2020 to Present](https://data.cityofnewyork.us/Social-Services/311-Service-Requests-from-2020-to-Present/erm2-nwe9/about_data),
+  full export downloaded 2026-11-06, NYC Open Data terms of use. Used for the
+  [analysis period](#analysis-period) above.
