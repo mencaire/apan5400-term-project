@@ -2,14 +2,26 @@
 
 A web app that ranks NYC's neighbourhoods for people renting for 30+ nights. It combines
 Inside Airbnb listings (price, availability, reviews) with NYC 311 complaints (noise,
-sanitation, heat, rodents). APAN 5400 term project, Group [#]: Minqi Peng, Jinglin Zhu,
+sanitation, heat, rodents). APAN 5400 term project, Group: Minqi Peng, Jinglin Zhu,
 Haosheng Cao, Pinrui Chen.
 
+## How the pipeline fits together
+
 ```
- Sources               Raw zone (bronze)        Spark (silver -> gold)        Stores               Serve
- Inside Airbnb  ──►  data/raw/inside_airbnb ──►  02_transform_spark  ──►  MongoDB (main)   ──►  Flask API
- NYC 311 export ──►  data/raw/nyc_311       ──►  curated/ -> gold/   ──►  PostgreSQL (meta) ──►  Web UI
-                     01_extract                                      03_load_databases       04_api_demo
+  Inside Airbnb (2 snapshots)     NYC 311 export (16 GB)
+             │                             │
+             └─────────────┬───────────────┘
+                           ▼
+  01_extract          data/raw/        files as published, never edited
+                           ▼
+  02_transform_spark  data/curated/    cleaned Parquet (PySpark)
+                           ▼
+                      data/gold/       scores + documents (PySpark)
+                           ▼
+  03_load_databases   MongoDB          main store: neighbourhoods, listings
+                      PostgreSQL       run log, quality checks, monthly counts
+                           ▼
+  04_api_demo         Flask API + web page (make serve)
 ```
 
 Design rationale and the alternatives we compared are in [docs/architecture.md](docs/architecture.md).
@@ -17,28 +29,28 @@ Design rationale and the alternatives we compared are in [docs/architecture.md](
 ## Repository layout
 
 ```
-├── notebooks/                  The pipeline, run in order (the graded deliverable)
-│   ├── 01_extract.ipynb          sources -> data/raw, size + quality report
-│   ├── 02_transform_spark.ipynb  raw -> curated (silver) -> gold with PySpark
-│   ├── 03_load_databases.ipynb   gold -> MongoDB; run log + checks -> PostgreSQL
-│   └── 04_api_demo.ipynb         Flask API + web UI, live demo
-├── src/nycstay/                Reusable, tested code the notebooks call
-│   ├── config.py                 paths, analysis window, connection settings
-│   ├── extract/                  Inside Airbnb download, 311 export + SODA API
-│   ├── transform/                Spark session, cleaning, geo join, scores
-│   ├── quality.py                data quality checks (shared by every stage)
-│   ├── load/                     MongoDB loader, PostgreSQL run logger
-│   ├── doctor.py                 `make doctor`: checks a teammate's machine
-│   └── api/                      Flask app factory, repository, HTML template
-├── sql/001_metadata_schema.sql PostgreSQL tables (run log, checks, monthly counts)
-├── tests/                      pytest; Spark tests skip when Java is missing
-├── data/                       Not in git; see data/README.md
-├── docs/                       architecture.md, setup.md (team setup), course docs
-├── proposal/                   Proposal deck and write-up
-├── docker-compose.yml          MongoDB 7.0 + PostgreSQL 16, pinned
-├── Makefile                    setup, up, test, pipeline, serve, ...
-├── pyproject.toml              Dependencies and tool config
-└── uv.lock                     Exact package versions (everyone installs the same)
+├── notebooks/               the pipeline, run in order
+│   ├── 01_extract             sources -> data/raw + checks
+│   ├── 02_transform_spark     raw -> curated -> gold (PySpark)
+│   ├── 03_load_databases      gold -> MongoDB + PostgreSQL
+│   └── 04_api_demo            Flask API + web page demo
+├── src/nycstay/             tested code the notebooks call
+│   ├── config.py              paths, window, connection settings
+│   ├── extract/               Airbnb download, 311 export, SODA API
+│   ├── transform/             Spark: cleaning, geo join, scores
+│   ├── quality.py             data quality checks (all stages)
+│   ├── load/                  MongoDB loader, PostgreSQL run log
+│   ├── api/                   Flask app, repository, HTML page
+│   └── doctor.py              make doctor: checks your machine
+├── sql/                     PostgreSQL schema
+├── tests/                   pytest (Spark tests need Java)
+├── data/                    not in git; see data/README.md
+├── docs/                    architecture.md, setup.md, course docs
+├── proposal/                proposal deck and write-up
+├── docker-compose.yml       MongoDB 7.0 + PostgreSQL 16, pinned
+├── Makefile                 setup, up, doctor, test, serve, ...
+├── pyproject.toml           dependencies and tool settings
+└── uv.lock                  exact package versions for everyone
 ```
 
 ## Setup
@@ -53,7 +65,7 @@ On Windows, do everything inside WSL 2. Exact install commands for each OS are i
 git clone git@github.com:mencaire/apan5400-term-project.git
 cd apan5400-term-project
 make setup      # Python env from uv.lock, Jupyter kernel, commit hooks, .env
-make up         # MongoDB 7.0 (port 27018) + PostgreSQL 16 (port 5433) in Docker
+make up         # MongoDB (port 27018) + PostgreSQL (port 5433) in Docker
 make doctor     # every line should say OK
 ```
 
@@ -70,8 +82,9 @@ Then copy the 311 export from the team drive into `data/raw/nyc_311/2026-11-06/`
   rewrites `data/curated`, `data/gold`, and the databases, so every run is reproducible.
 - **Every run is logged.** Notebooks record their run and quality checks in PostgreSQL
   (`etl_run`, `dq_check`) and stop if a check fails.
-- **Git:** branch per task (`feature/<topic>`), pull request into `main`, one reviewer.
-  Commit hooks strip notebook outputs and run ruff. Never commit `data/` or `.env`.
+- **Git:** your own branch per task, pull request into `main`, one reviewer (see
+  [Git workflow](#git-workflow-branch--pull-request--main)). Commit hooks strip notebook
+  outputs and run ruff. Never commit `data/` or `.env`.
 
 | Area | Owner | Main files |
 | --- | --- | --- |
@@ -79,6 +92,74 @@ Then copy the 311 export from the team drive into `data/raw/nyc_311/2026-11-06/`
 | Data stores | TBD | `03_load_databases`, `src/nycstay/load`, `sql/`, `docker-compose.yml` |
 | API + web UI | TBD | `04_api_demo`, `src/nycstay/api` |
 | Architecture, governance, slides | TBD | `docs/`, `quality.py`, README |
+
+## Git workflow: branch → pull request → main
+
+Nobody pushes directly to `main`. Every change goes through your own branch and a pull
+request (PR) that one teammate reviews.
+
+**Branch names:** `<your-first-name>/<topic>`, one branch per task, for example
+`minqi/extract-notebook`
+
+**1. Start a branch from the latest `main`**
+
+```bash
+git switch main
+git pull
+git switch -c minqi/extract-notebook
+```
+
+**2. Work and commit** (run `make test` and `make lint` before pushing)
+
+```bash
+git add .
+git commit -m "Add 311 header check to notebook 01"
+```
+
+If a commit hook changes a file, the commit stops. Run `git add .` and commit again.
+
+**3. Push the branch**
+
+```bash
+git push -u origin minqi/extract-notebook   # later pushes: just git push
+```
+
+**4. Open the pull request**
+
+- **Website:** open https://github.com/mencaire/apan5400-term-project and click the
+  yellow **Compare & pull request** banner (or **Pull requests → New pull request**, with
+  base `main` and compare set to your branch). Describe what changed and how you tested
+  it, pick one teammate under **Reviewers**, then **Create pull request**.
+- **Terminal** (needs the GitHub CLI: `brew install gh`, then `gh auth login`):
+  ```bash
+  gh pr create --base main --fill --reviewer <teammate-github-username>
+  ```
+
+**5. Review and merge**
+
+- **Reviewer:** open the PR's **Files changed** tab, comment on lines, then **Review
+  changes → Approve** (or **Request changes**).
+- **Author:** to make changes, commit and push to the same branch; the PR updates by
+  itself. After approval, click **Squash and merge**, then **Delete branch**.
+
+**6. Clean up and start the next task**
+
+```bash
+git switch main
+git pull
+git branch -D minqi/extract-notebook   # -D is needed after a squash merge
+```
+
+**If `main` changed while you were working**, bring those changes into your branch before
+asking for review:
+
+```bash
+git fetch origin
+git merge origin/main   # fix conflicts, then git add . / git commit / git push
+```
+
+Conflicts stay rare when each person edits the notebooks and modules they own (table
+above).
 
 ## Data and licenses
 
