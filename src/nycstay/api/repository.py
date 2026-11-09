@@ -1,6 +1,11 @@
 """Data access for the API. Routes depend on the Repository interface, not on MongoDB,
 so tests can pass an in-memory fake and the LLM agent (stretch goal) can reuse the same
 query functions as tools.
+
+Architecture: MongoDB (neighbourhoods, listings) -> Repository -> Flask routes. Must not
+import pyspark (the web app runs without Java).
+
+Skeleton: Weights and the Repository interface are kept; MongoRepository is stubs only.
 """
 
 from __future__ import annotations
@@ -52,66 +57,42 @@ class MongoRepository:
     def rank_neighbourhoods(
         self, room_type: str, max_price: float, weights: Weights, limit: int = 20
     ) -> list[dict[str, Any]]:
-        """Weighted match score (0-100) per neighbourhood, computed inside MongoDB."""
-        w = weights.as_dict()
-        total = sum(w.values()) or 1
-        weighted = [
-            {"$multiply": [{"$ifNull": [f"$room.scores.{part}", 0]}, w[part]]}
-            for part in SCORE_PARTS
-        ]
-        pipeline = [
-            {"$unwind": "$room_types"},
-            {"$set": {"room": "$room_types"}},
-            {
-                "$match": {
-                    "room.room_type": room_type,
-                    "room.median_price": {"$lte": max_price},
-                    "room.scores.cost": {"$ne": None},  # skip neighbourhoods without enough data
-                }
-            },
-            {"$set": {"match_score": {"$round": [{"$divide": [{"$add": weighted}, total]}, 0]}}},
-            {"$sort": {"match_score": -1, "name": 1}},
-            {"$limit": limit},
-            {
-                "$project": {
-                    "name": 1, "borough": 1, "match_score": 1, "complaints_per_100": 1,
-                    "registered_share": 1, "median_price": "$room.median_price",
-                    "n_listings": "$room.n_listings", "avg_review_score": "$room.avg_review_score",
-                    "avg_open_share": "$room.avg_open_share", "scores": "$room.scores",
-                }
-            },
-        ]  # fmt: skip
-        return list(self.db.neighbourhoods.aggregate(pipeline))
+        """FR1. Weighted match score (0-100) per neighbourhood for one room type.
+
+        Planned as a MongoDB aggregation: unwind room_types, keep the room type with
+        median_price <= max_price and a score, match_score = weighted mean of the four
+        score parts, sort by match_score. Return name, borough, match_score,
+        complaints_per_km2, registered_share, median_price, n_listings,
+        avg_review_score, avg_open_share and scores.
+        """
+        raise NotImplementedError
 
     def neighbourhood(self, neighbourhood_id: str) -> dict[str, Any] | None:
-        return self.db.neighbourhoods.find_one({"_id": neighbourhood_id})
+        """One neighbourhood document by _id (slug), or None."""
+        raise NotImplementedError
 
     def search_listings(
         self, neighbourhood: str | None = None, room_type: str | None = None,
         max_price: float | None = None, max_min_nights: int | None = None, limit: int = 50,
     ) -> list[dict[str, Any]]:  # fmt: skip
-        query: dict[str, Any] = {"price_valid": True}
-        if neighbourhood:
-            query["neighbourhood"] = neighbourhood
-        if room_type:
-            query["room_type"] = room_type
-        if max_price is not None:
-            query["price"] = {"$lte": max_price}
-        if max_min_nights is not None:
-            query["minimum_nights"] = {"$lte": max_min_nights}
-        projection = {"recent_reviews": 0, "amenities": 0}
-        return list(self.db.listings.find(query, projection).sort("price", 1).limit(limit))
+        """FR3. Priced listings matching the filters, cheapest first.
+
+        Leave out recent_reviews and amenities (the detail call returns them). Must use the
+        (neighbourhood, room_type, price) index.
+        """
+        raise NotImplementedError
 
     def listing(self, listing_id: str) -> dict[str, Any] | None:
-        return self.db.listings.find_one({"_id": listing_id})
+        """FR4. One listing document by _id, with amenities and recent reviews, or None."""
+        raise NotImplementedError
 
     def compliance(self) -> list[dict[str, Any]]:
-        projection = {"name": 1, "borough": 1, "n_listings": 1, "registered_share": 1}
-        return list(self.db.neighbourhoods.find({}, projection).sort("registered_share", -1))
+        """FR5. name, borough, n_listings, registered_share per neighbourhood, highest first."""
+        raise NotImplementedError
 
 
 def postgres_status() -> list[dict[str, Any]]:
-    """Latest pipeline run per notebook, from PostgreSQL."""
+    """FR8. Latest pipeline run per notebook, from PostgreSQL."""
     from nycstay.load.postgres import connect, latest_runs
 
     with connect() as conn:

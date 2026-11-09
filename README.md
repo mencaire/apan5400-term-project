@@ -1,9 +1,14 @@
 # NYC Stay Lens
 
-A web app that ranks NYC's neighbourhoods for people renting for 30+ nights. It combines
+A web app that ranks NYC's neighborhoods for people renting for 30+ nights. It combines
 Inside Airbnb listings (price, availability, reviews) with NYC 311 complaints (noise,
 sanitation, heat, rodents). APAN 5400 term project, Group: Minqi Peng, Jinglin Zhu,
 Haosheng Cao, Pinrui Chen.
+
+> **Status (Nov 9): skeleton.** The architecture, interfaces and setup are in place; the
+> pipeline, loaders, API and web page are stubs to be built after the job split. See
+> [docs/architecture.md §10](docs/architecture.md#10-implementation-map-skeleton-for-the-job-split)
+> for the work packages, files, notebooks and tests.
 
 ## How the pipeline fits together
 
@@ -33,9 +38,12 @@ Design rationale and the alternatives we compared are in [docs/architecture.md](
 │   ├── 01_extract             sources -> data/raw + checks
 │   ├── 02_transform_spark     raw -> curated -> gold (PySpark)
 │   ├── 03_load_databases      gold -> MongoDB + PostgreSQL
-│   └── 04_api_demo            Flask API + web page demo
+│   ├── 04_api_demo            Flask API + web page demo
+│   └── 05_evidence            checks on the gold layer: livability measure, price vs quiet
 ├── src/nycstay/             tested code the notebooks call
 │   ├── config.py              paths, window, connection settings
+│   ├── areas.py               land area (km²) of each neighborhood polygon
+│   ├── analysis.py            pandas checks behind 05_evidence
 │   ├── extract/               Airbnb download, 311 export, SODA API
 │   ├── transform/             Spark: cleaning, geo join, scores
 │   ├── quality.py             data quality checks (all stages)
@@ -71,8 +79,9 @@ make doctor     # every line should say OK
 ```
 
 Then [get the data](#get-the-data) (below), run `make lab`, and run the notebooks
-01 → 04 in order (choose the kernel "Python (nycstay)"). `make serve` starts the web app
-at http://localhost:5000.
+01 → 04 in order (choose the kernel "Python (nycstay)"); 05 is optional analysis.
+`make serve` starts the web app at http://localhost:5000. While the code is a skeleton,
+the notebooks stop at their first `TODO` and the page shows only its layout.
 
 ## Get the data
 
@@ -214,7 +223,7 @@ build on (**2026-09-14**), so complaints and listings describe the same moment.
 - **Ends on the snapshot date:** complaints after it would describe a later city than
   the listings, prices, and reviews show.
 - **Two full years:** each season counts twice (including two heating seasons), so one
-  unusual summer or winter doesn't decide a neighbourhood's score.
+  unusual summer or winter doesn't decide a neighborhood's score.
 - **One set of rules:** NYC's short-term rental law (Local Law 18) has been enforced
   since September 2023, so the whole period falls under the rules the listings reflect.
 

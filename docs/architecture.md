@@ -8,7 +8,7 @@ How the repository is organised and why. For setting up a laptop, see
 | Requirement (course / professor) | Design answer |
 |---|---|
 | End-to-end implementation in Python notebooks (highly recommended) | Four numbered notebooks are the pipeline; `make pipeline` runs 01-03 headless |
-| Big data processing | PySpark over a 16 GB, 7.5M-row (in window) 311 export plus ~12M calendar rows |
+| Big data processing | PySpark over a 16 GB, 7.5M-row (in window) 311 export plus 10.9M calendar rows |
 | A data store chosen for the use case; "PostgreSQL should not be the main focus" | MongoDB is the serving store; PostgreSQL holds only metadata and one small fact table |
 | ETL with data quality | Medallion zones (raw → curated → gold), quality checks at every stage, logged runs |
 | Group of four working in parallel | Package split by stage, one owner per area, pinned environment, tests, pre-commit |
@@ -44,6 +44,7 @@ flowchart LR
 | `02_transform_spark` | `data/raw` | `data/curated`, `data/gold` | yes |
 | `03_load_databases` | `data/gold` | MongoDB, PostgreSQL | no (pandas) |
 | `04_api_demo` | MongoDB, PostgreSQL | nothing | no |
+| `05_evidence` | `data/gold` | nothing (charts) | no (pandas) |
 
 The **gold zone is the hand-off point**. Notebook 03 needs only `data/gold/` (a few MB), so
 teammates working on the app can copy it from the team drive and skip Spark entirely.
@@ -77,6 +78,8 @@ src/nycstay/
 ├── extract/         download / locate raw files            (requests; no Spark)
 ├── transform/       Spark session, cleaning, geo join, scores  (the only Spark code)
 ├── quality.py       CheckResult rules, shared by all stages     (pure Python + Spark helpers)
+├── areas.py         km² per neighborhood polygon                (Shapely; used by transform + analysis)
+├── analysis.py      evidence checks on the gold layer           (pandas; notebook 05)
 ├── load/            MongoDB loader, PostgreSQL run logger       (pymongo, psycopg)
 ├── api/             Flask app factory, Repository, HTML page    (no Spark import)
 └── doctor.py        environment self-check for teammates
@@ -108,7 +111,7 @@ Rules that keep the layers clean:
 
 | Collection | Docs | Shape | Indexes |
 |---|---|---|---|
-| `neighbourhoods` | ~220 | `_id` slug, borough, `room_types[]` (median price, open share, review score, `scores{cost, availability, reviews, livability}`), `complaints_monthly[]` (24 months × 5 groups), `registered_share` | `borough`, `room_types.room_type` |
+| `neighbourhoods` | 223 | `_id` slug, borough, `room_types[]` (median price, open share, review score, `scores{cost, availability, reviews, livability}`), `area_km2`, `complaints_per_km2`, `complaints_monthly[]` (24 months × 5 groups), `registered_share` | `borough`, `room_types.room_type` |
 | `listings` | ~30K | listing facts, `amenities[]`, `recent_reviews[]` (5 newest), `open_share_365`, `is_registered` | `(neighbourhood, room_type, price)`, `minimum_nights` |
 
 - Ranking (FR1) runs as an aggregation pipeline inside MongoDB. The user's weights are
@@ -123,7 +126,7 @@ Rules that keep the layers clean:
 |---|---|
 | `etl_run` | one row per notebook run: snapshot, status, timings, rows out (lineage) |
 | `dq_check` | every quality check result, linked to its run |
-| `complaint_monthly` | neighbourhood × month × group counts (<100K rows) for SQL reporting |
+| `complaint_monthly` | neighborhood × month × group counts (<100K rows) for SQL reporting |
 | view `latest_run` | latest run per notebook, served at `/api/pipeline/status` (FR8) |
 
 The schema is in `sql/001_metadata_schema.sql`. It is idempotent: it runs when the
@@ -183,3 +186,41 @@ paged) instead of re-downloading the full export.
 Deliberately not used: Airflow and dbt (setup cost outweighs the benefit for four
 notebooks run by hand), and Delta Lake or Iceberg (plain Parquet is enough without
 concurrent writers).
+
+## 10. Implementation map (skeleton for the job split)
+
+The code is a **skeleton**: the architecture, the interfaces and the setup are in place,
+and the pipeline logic is not written yet. Each stubbed function has its signature and a
+docstring saying what it must do, and raises `NotImplementedError`. Every API route
+answers 501. Each notebook keeps its markdown and setup cell; every step cell is a `# TODO`
+that names the functions to call.
+
+**Already in place (shared by everyone):** `config.py` (paths, window, thresholds),
+`quality.py` (checks), `load/postgres.py` (`connect`, `apply_schema`, `RunLogger`),
+`transform/spark.py` (`get_spark`), `load/mongo.py` (`get_db`, index plan),
+`api/repository.py` (`Weights`, `Repository` protocol), `doctor.py`, `sql/`,
+`docker-compose.yml`, `Makefile`.
+
+**Work packages.** The tests are the spec: they are skipped with a `pytestmark` line at
+the top of each file; delete that line when the module is done.
+
+| # | Package | Files to implement | Notebook | Tests to un-skip | Needs |
+|---|---|---|---|---|---|
+| A | Extract | `extract/airbnb.py`, `extract/nyc311.py` | 01 | none yet (write some) | the raw data |
+| B | Spark cleaning + spatial join | `transform/airbnb.py`, `transform/nyc311.py`, `transform/geo.py` | 02 §1–3 | `test_transforms.py` | A |
+| C | Gold scores + land area | `transform/scores.py`, `areas.py` | 02 §4 | `test_transforms.py`, `test_analysis.py` (areas) | B |
+| D | Load to MongoDB + PostgreSQL | `load/mongo.py` stubs, `load/postgres.py` (`load_complaint_monthly`, `latest_runs`) | 03 | `test_mongo_docs.py` | C (gold Parquet) |
+| E | API + web page | `api/repository.py` (`MongoRepository`), `api/app.py` routes, `api/templates/index.html` | 04 | `test_api.py` | D (or the fake repo in the tests) |
+| F | Evidence | `analysis.py` | 05 | `test_analysis.py` | C |
+
+The interfaces let packages start in parallel: E can be built against the in-memory fake
+repository in `tests/test_api.py`, and D against small hand-made DataFrames, before the
+real gold data exists.
+
+**Promised in the proposal, not in any stub yet** (assign these too): a map of the ranked
+neighborhoods (slide 6), a footer crediting Inside Airbnb (CC BY 4.0), NYC Open Data and
+the map tiles (slide 8), a read-only database user for the API, and query timeouts on
+every API call (slide 8). The LLM agent is a stretch goal.
+
+When everything is implemented, delete the `per-file-ignores` block in `pyproject.toml`
+(it allows the unused imports in the notebook setup cells) and this section.
