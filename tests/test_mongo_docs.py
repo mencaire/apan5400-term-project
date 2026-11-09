@@ -1,8 +1,13 @@
 from datetime import date, datetime
 
 import pandas as pd
+import pytest
 
 from nycstay.load.mongo import neighbourhood_documents, slugify, to_bson_safe
+
+# Skeleton: these tests are the spec for code not written yet. Remove this line for a
+# module once its functions are implemented.
+pytestmark = pytest.mark.skip(reason="skeleton: not implemented yet")
 
 
 def test_slugify():

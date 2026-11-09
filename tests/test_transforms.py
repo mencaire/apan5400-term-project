@@ -7,6 +7,11 @@ from nycstay.config import COMPLAINT_GROUPS
 from nycstay.transform.geo import build_index, lookup
 from nycstay.transform.nyc311 import classify_complaint
 
+# Skeleton: these tests are the spec for code not written yet. Remove this line for a
+# module once its functions are implemented.
+pytestmark = pytest.mark.skip(reason="skeleton: not implemented yet")
+
+
 SQUARES = {
     "type": "FeatureCollection",
     "features": [

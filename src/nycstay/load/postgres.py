@@ -2,6 +2,9 @@
 
 PostgreSQL is deliberately small here (under 100K rows). It answers "what ran, when, on
 which data, and did it pass?" while MongoDB serves the app.
+
+Skeleton: connect, apply_schema and RunLogger are kept (every notebook needs them);
+load_complaint_monthly and latest_runs are interfaces only.
 """
 
 from __future__ import annotations
@@ -120,30 +123,17 @@ class RunLogger:
 
 
 def load_complaint_monthly(conn: psycopg.Connection, monthly: pd.DataFrame) -> int:
-    """Replace complaint_monthly with the given rows (fast COPY). Returns rows loaded."""
-    columns = ["neighbourhood", "borough", "month", "complaint_group", "n_complaints"]
-    with conn.cursor() as cur:
-        cur.execute("TRUNCATE complaint_monthly")
-        with cur.copy(f"COPY complaint_monthly ({', '.join(columns)}) FROM STDIN") as copy:
-            for row in monthly[columns].itertuples(index=False):
-                copy.write_row(row)
-    conn.commit()
-    return len(monthly)
+    """Replace complaint_monthly with the gold rows (TRUNCATE + COPY). Returns rows loaded.
+
+    Columns: neighbourhood, borough, month, complaint_group, n_complaints.
+    Skeleton: implement after the job split.
+    """
+    raise NotImplementedError
 
 
 def latest_runs(conn: psycopg.Connection) -> list[dict]:
-    """Latest run per notebook with its failed-check count (for /api/pipeline/status)."""
-    with conn.cursor() as cur:
-        cur.execute(
-            """
-            SELECT r.notebook, r.source_snapshot, r.status, r.started_at, r.finished_at,
-                   r.rows_out,
-                   COUNT(c.check_id) AS n_checks,
-                   COUNT(c.check_id) FILTER (WHERE NOT c.passed) AS n_failed
-            FROM latest_run r LEFT JOIN dq_check c USING (run_id)
-            GROUP BY r.notebook, r.source_snapshot, r.status, r.started_at,
-                     r.finished_at, r.rows_out
-            ORDER BY r.notebook
-            """
-        )
-        return cur.fetchall()
+    """Latest run per notebook (view latest_run) with n_checks and n_failed from dq_check.
+
+    Feeds /api/pipeline/status. Skeleton: implement after the job split.
+    """
+    raise NotImplementedError

@@ -4,6 +4,10 @@ import pytest
 from nycstay.analysis import livability_table, price_vs_livability, rank_correlation
 from nycstay.areas import KM_PER_DEG_LAT, KM_PER_DEG_LON, neighbourhood_areas
 
+# Skeleton: these tests are the spec for code not written yet. Remove this line for a
+# module once its functions are implemented.
+pytestmark = pytest.mark.skip(reason="skeleton: not implemented yet")
+
 
 def _square(name: str, x0: float, size: float) -> dict:
     ring = [[x0, 0], [x0 + size, 0], [x0 + size, size], [x0, size], [x0, 0]]
@@ -31,9 +35,15 @@ SCORES = pd.DataFrame(
         "n_complaints": [4000, 4000, 1000, 1000],
     }
 )
-AREAS = neighbourhood_areas(GEOJSON)
-SCORES["area_km2"] = SCORES["neighbourhood"].map(AREAS)
-SCORES["complaints_per_km2"] = SCORES["n_complaints"] / SCORES["area_km2"]
+
+
+@pytest.fixture
+def scores() -> pd.DataFrame:
+    """SCORES plus the area columns the gold layer adds."""
+    df = SCORES.copy()
+    df["area_km2"] = df["neighbourhood"].map(neighbourhood_areas(GEOJSON))
+    df["complaints_per_km2"] = df["n_complaints"] / df["area_km2"]
+    return df
 
 
 def test_areas_in_km2_and_summed_by_name():
@@ -43,8 +53,8 @@ def test_areas_in_km2_and_summed_by_name():
     assert areas["Split"] == pytest.approx(2 * 0.0001 * unit)
 
 
-def test_livability_table_one_row_per_neighbourhood():
-    table = livability_table(SCORES).set_index("neighbourhood")
+def test_livability_table_one_row_per_neighbourhood(scores):
+    table = livability_table(scores).set_index("neighbourhood")
     assert len(table) == 2
     assert table.loc["Big", "complaints_per_100"] == pytest.approx(4000)
     # Per 100 listings, Split looks far worse; per km² it is the quieter one.
@@ -58,11 +68,11 @@ def test_rank_correlation():
     assert rank_correlation(a, -a) == -1.0
 
 
-def test_price_vs_livability_filters_room_type_and_sample_size():
-    livability = livability_table(SCORES)
-    rooms = price_vs_livability(SCORES, livability, "Private room")
+def test_price_vs_livability_filters_room_type_and_sample_size(scores):
+    livability = livability_table(scores)
+    rooms = price_vs_livability(scores, livability, "Private room")
     assert rooms["neighbourhood"].tolist() == ["Split"]  # Big has only 3 priced rooms
 
-    homes = price_vs_livability(SCORES, livability).set_index("neighbourhood")
+    homes = price_vs_livability(scores, livability).set_index("neighbourhood")
     assert bool(homes.loc["Split", "affordable"]) and bool(homes.loc["Split", "quiet"])
     assert not homes.loc["Big", "affordable"] and not homes.loc["Big", "quiet"]

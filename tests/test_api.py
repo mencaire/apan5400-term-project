@@ -5,6 +5,10 @@ import pytest
 from nycstay.api import create_app
 from nycstay.api.repository import Weights
 
+# Skeleton: these tests are the spec for code not written yet. Remove this line for a
+# module once its functions are implemented.
+pytestmark = pytest.mark.skip(reason="skeleton: not implemented yet")
+
 
 class FakeRepo:
     def __init__(self):

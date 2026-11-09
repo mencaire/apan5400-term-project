@@ -186,3 +186,41 @@ paged) instead of re-downloading the full export.
 Deliberately not used: Airflow and dbt (setup cost outweighs the benefit for four
 notebooks run by hand), and Delta Lake or Iceberg (plain Parquet is enough without
 concurrent writers).
+
+## 10. Implementation map (skeleton for the job split)
+
+The code is a **skeleton**: the architecture, the interfaces and the setup are in place,
+and the pipeline logic is not written yet. Each stubbed function has its signature and a
+docstring saying what it must do, and raises `NotImplementedError`. Every API route
+answers 501. Each notebook keeps its markdown and setup cell; every step cell is a `# TODO`
+that names the functions to call.
+
+**Already in place (shared by everyone):** `config.py` (paths, window, thresholds),
+`quality.py` (checks), `load/postgres.py` (`connect`, `apply_schema`, `RunLogger`),
+`transform/spark.py` (`get_spark`), `load/mongo.py` (`get_db`, index plan),
+`api/repository.py` (`Weights`, `Repository` protocol), `doctor.py`, `sql/`,
+`docker-compose.yml`, `Makefile`.
+
+**Work packages.** The tests are the spec: they are skipped with a `pytestmark` line at
+the top of each file; delete that line when the module is done.
+
+| # | Package | Files to implement | Notebook | Tests to un-skip | Needs |
+|---|---|---|---|---|---|
+| A | Extract | `extract/airbnb.py`, `extract/nyc311.py` | 01 | none yet (write some) | the raw data |
+| B | Spark cleaning + spatial join | `transform/airbnb.py`, `transform/nyc311.py`, `transform/geo.py` | 02 §1–3 | `test_transforms.py` | A |
+| C | Gold scores + land area | `transform/scores.py`, `areas.py` | 02 §4 | `test_transforms.py`, `test_analysis.py` (areas) | B |
+| D | Load to MongoDB + PostgreSQL | `load/mongo.py` stubs, `load/postgres.py` (`load_complaint_monthly`, `latest_runs`) | 03 | `test_mongo_docs.py` | C (gold Parquet) |
+| E | API + web page | `api/repository.py` (`MongoRepository`), `api/app.py` routes, `api/templates/index.html` | 04 | `test_api.py` | D (or the fake repo in the tests) |
+| F | Evidence | `analysis.py` | 05 | `test_analysis.py` | C |
+
+The interfaces let packages start in parallel: E can be built against the in-memory fake
+repository in `tests/test_api.py`, and D against small hand-made DataFrames, before the
+real gold data exists.
+
+**Promised in the proposal, not in any stub yet** (assign these too): a map of the ranked
+neighborhoods (slide 6), a footer crediting Inside Airbnb (CC BY 4.0), NYC Open Data and
+the map tiles (slide 8), a read-only database user for the API, and query timeouts on
+every API call (slide 8). The LLM agent is a stretch goal.
+
+When everything is implemented, delete the `per-file-ignores` block in `pyproject.toml`
+(it allows the unused imports in the notebook setup cells) and this section.

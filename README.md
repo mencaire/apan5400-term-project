@@ -5,6 +5,11 @@ Inside Airbnb listings (price, availability, reviews) with NYC 311 complaints (n
 sanitation, heat, rodents). APAN 5400 term project, Group: Minqi Peng, Jinglin Zhu,
 Haosheng Cao, Pinrui Chen.
 
+> **Status (Nov 9): skeleton.** The architecture, interfaces and setup are in place; the
+> pipeline, loaders, API and web page are stubs to be built after the job split. See
+> [docs/architecture.md §10](docs/architecture.md#10-implementation-map-skeleton-for-the-job-split)
+> for the work packages, files, notebooks and tests.
+
 ## How the pipeline fits together
 
 ```
@@ -74,8 +79,9 @@ make doctor     # every line should say OK
 ```
 
 Then [get the data](#get-the-data) (below), run `make lab`, and run the notebooks
-01 → 04 in order (choose the kernel "Python (nycstay)"); 05 is optional analysis. `make serve` starts the web app
-at http://localhost:5000.
+01 → 04 in order (choose the kernel "Python (nycstay)"); 05 is optional analysis.
+`make serve` starts the web app at http://localhost:5000. While the code is a skeleton,
+the notebooks stop at their first `TODO` and the page shows only its layout.
 
 ## Get the data
 

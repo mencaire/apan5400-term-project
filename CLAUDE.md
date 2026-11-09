@@ -16,6 +16,13 @@ final code due Dec 14. The graded deliverable is the notebooks in `notebooks/`.
 - `make serve`: Flask app at http://localhost:5000
 - Run a single test: `.venv/bin/python -m pytest tests/test_api.py -q`
 
+## Status: skeleton
+
+The code is interfaces only until the team splits the work (decided Nov 9). Stubbed
+functions raise `NotImplementedError`, API routes return 501, notebook step cells are
+`# TODO`s, and tests for stubbed modules are skipped with a `pytestmark` line. Don't fill
+in a stub unless the user asks for that package. Work packages: `docs/architecture.md` §10.
+
 ## Architecture
 
 Pipeline: `01_extract` → `data/raw` → `02_transform_spark` → `data/curated` →
