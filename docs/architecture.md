@@ -216,6 +216,12 @@ the top of each file; delete that line when the module is done.
 
 Owners follow the job split on proposal slide 11.
 
+**Evidence comes before the final deck.** F runs Nov 24–28, as soon as C writes the gold
+tables, and the final deck (Nov 28–Dec 3) is built on its charts. Each owner makes the
+slides for their own package and presents them; Jinglin Zhu keeps the deck template and
+does the final pass. F can start earlier on the gold Parquet from the Nov 9 prototype run
+(shared outside git, since `data/` is never committed) and rerun on C's output.
+
 The interfaces let packages start in parallel: E can be built against the in-memory fake
 repository in `tests/test_api.py`, and D against small hand-made DataFrames, before the
 real gold data exists.
