@@ -101,8 +101,8 @@ Rules that keep the layers clean:
    `complaint_group_col` (Spark) apply the same rules. The Python one is tested without
    Spark.
 3. **Dependency injection for stores.** Routes depend on a `Repository` protocol.
-   Production passes `MongoRepository`, and tests pass an in-memory fake. The planned LLM
-   agent (stretch goal) can reuse the same query methods as tools.
+   Production passes `MongoRepository`, and tests pass an in-memory fake. The LLM agent
+   chat (FR7) reuses the same query methods as its tools.
 4. **No hard-coded paths or secrets.** Everything comes from `config.py` and `.env`.
 
 ## 5. Data stores
@@ -204,23 +204,26 @@ that names the functions to call.
 **Work packages.** The tests are the spec: they are skipped with a `pytestmark` line at
 the top of each file; delete that line when the module is done.
 
-| # | Package | Files to implement | Notebook | Tests to un-skip | Needs |
-|---|---|---|---|---|---|
-| A | Extract | `extract/airbnb.py`, `extract/nyc311.py` | 01 | none yet (write some) | the raw data |
-| B | Spark cleaning + spatial join | `transform/airbnb.py`, `transform/nyc311.py`, `transform/geo.py` | 02 §1–3 | `test_transforms.py` | A |
-| C | Gold scores + land area | `transform/scores.py`, `areas.py` | 02 §4 | `test_transforms.py`, `test_analysis.py` (areas) | B |
-| D | Load to MongoDB + PostgreSQL | `load/mongo.py` stubs, `load/postgres.py` (`load_complaint_monthly`, `latest_runs`) | 03 | `test_mongo_docs.py` | C (gold Parquet) |
-| E | API + web page | `api/repository.py` (`MongoRepository`), `api/app.py` routes, `api/templates/index.html` | 04 | `test_api.py` | D (or the fake repo in the tests) |
-| F | Evidence | `analysis.py` | 05 | `test_analysis.py` | C |
+| # | Package | Owner | Files to implement | Notebook | Tests to un-skip | Needs |
+|---|---|---|---|---|---|---|
+| A | Extract | Jinglin Zhu | `extract/airbnb.py`, `extract/nyc311.py` | 01 | none yet (write some) | the raw data |
+| B | Spark cleaning + spatial join | Minqi Peng | `transform/airbnb.py`, `transform/nyc311.py`, `transform/geo.py` | 02 §1–3 | `test_transforms.py` | A |
+| C | Gold scores + land area | Minqi Peng | `transform/scores.py`, `areas.py` | 02 §4 | `test_transforms.py`, `test_analysis.py` (areas) | B |
+| D | Load to MongoDB + PostgreSQL | Haosheng Cao | `load/mongo.py` stubs, `load/postgres.py` (`load_complaint_monthly`, `latest_runs`) | 03 | `test_mongo_docs.py` | C (gold Parquet) |
+| E | API + web page | Pinrui Chen | `api/repository.py` (`MongoRepository`), `api/app.py` routes, `api/templates/index.html` | 04 | `test_api.py` | D (or the fake repo in the tests) |
+| F | Evidence | Jinglin Zhu | `analysis.py` | 05 | `test_analysis.py` | C |
+| G | LLM agent chat (FR7) | Minqi Peng | new: `POST /api/ask` and an agent module whose tools are the `Repository` methods | 04 | none yet (write some, with known-answer questions) | E's `Repository` |
+
+Owners follow the job split on proposal slide 11.
 
 The interfaces let packages start in parallel: E can be built against the in-memory fake
 repository in `tests/test_api.py`, and D against small hand-made DataFrames, before the
 real gold data exists.
 
-**Promised in the proposal, not in any stub yet** (assign these too): a map of the ranked
-neighborhoods (slide 6), a footer crediting Inside Airbnb (CC BY 4.0), NYC Open Data and
-the map tiles (slide 8), a read-only database user for the API, and query timeouts on
-every API call (slide 8). The LLM agent is a stretch goal.
+**Promised in the proposal, not in any stub yet:** a map of the ranked neighborhoods
+(slide 6) and a footer crediting Inside Airbnb (CC BY 4.0), NYC Open Data and the map
+tiles (slide 8), both Pinrui Chen; a read-only database user for the API and agent, and
+query timeouts on every API call (slide 8), both Haosheng Cao.
 
 When everything is implemented, delete the `per-file-ignores` block in `pyproject.toml`
 (it allows the unused imports in the notebook setup cells) and this section.

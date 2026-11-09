@@ -1,5 +1,5 @@
 """Data access for the API. Routes depend on the Repository interface, not on MongoDB,
-so tests can pass an in-memory fake and the LLM agent (stretch goal) can reuse the same
+so tests can pass an in-memory fake and the LLM agent chat (FR7) can reuse the same
 query functions as tools.
 
 Architecture: MongoDB (neighbourhoods, listings) -> Repository -> Flask routes. Must not
