@@ -47,7 +47,7 @@
 
 <main>
   <div id="list"></div>
-  <div id="detail" class="muted">Pick a neighbourhood to see its complaint trend and listings.</div>
+  <div id="detail" class="muted">Pick a neighborhood to see its complaint trend and listings.</div>
 </main>
 
 <script>
@@ -78,10 +78,10 @@ async function loadRanking() {
         <span class="muted">${i + 1}</span>
         <div><strong>${esc(r.name)}</strong> <span class="muted">${esc(r.borough)}</span><br>
           <span class="chip">${money(r.median_price)}/night</span>
-          <span class="chip">${Math.round(r.complaints_per_100)} complaints/100 listings</span>
+          <span class="chip">${Math.round(r.complaints_per_km2 ?? 0).toLocaleString()} complaints/km²</span>
           <span class="chip">★ ${r.avg_review_score?.toFixed(2) ?? "–"}</span></div>
         <div><div style="text-align:right">${r.match_score}</div><div class="bar"><div style="width:${r.match_score}%"></div></div></div>
-      </div>`).join("") : `<p class="muted" style="padding:16px">No neighbourhood fits these filters. Raise the max price.</p>`;
+      </div>`).join("") : `<p class="muted" style="padding:16px">No neighborhood fits these filters. Raise the max price.</p>`;
     document.querySelectorAll(".row").forEach((el) => el.onclick = () => showDetail(el.dataset.id));
     if (!selected && rows.length) showDetail(rows[0]._id);
   } catch (err) {
@@ -109,7 +109,7 @@ async function showDetail(id) {
       ${listings.map((l) => `<div class="listing"><strong>${esc(l.name)}</strong> <span style="float:right">${money(l.price)}</span><br>
         <span class="muted">${l.minimum_nights}-night min · ${esc(l.room_type)}</span></div>`).join("") || '<p class="muted">No listings fit these filters.</p>'}`;
   } catch (err) {
-    $("detail").innerHTML = `<p class="error">Couldn't load this neighbourhood: ${esc(err.message)}</p>`;
+    $("detail").innerHTML = `<p class="error">Couldn't load this neighborhood: ${esc(err.message)}</p>`;
   }
 }
 

@@ -1,6 +1,6 @@
 # APAN 5400 Term Project — Context
 
-Summary of the planning session on Nov 2–4, 2026. Course: APAN 5400 Fundamentals of Data Engineering (Columbia SPS, Canvas course 250333). Team of 4: Minqi Peng, Jinlin Zhu, Haosheng Cao, Pinrui Chen.
+Summary of the planning session on Nov 2–4, 2026. Course: APAN 5400 Fundamentals of Data Engineering (Columbia SPS, Canvas course 250333). Team of 4: Minqi Peng, Jinglin Zhu, Haosheng Cao, Pinrui Chen.
 
 ## Deadlines (ET)
 | Item | Due | Points | Notes |
@@ -26,7 +26,7 @@ Related: Spark class Nov 6, Quiz 4 (Spark) Nov 13; agentic AI class Nov 13, Assi
 
 ## Decisions so far
 ### Dataset — Option 1: NYC neighborhood stay advisor
-- **Inside Airbnb NYC** — https://insideairbnb.com/get-the-data/ — listings.csv.gz, calendar.csv.gz, reviews.csv.gz, neighbourhoods.csv/.geojson. Quarterly updates (latest NYC snapshot Sep 14, 2026). License **CC BY 4.0**. One snapshot may be under 1 GB on its own.
+- **Inside Airbnb NYC** — https://insideairbnb.com/get-the-data/ — listings.csv.gz, calendar.csv.gz, reviews.csv.gz, neighborhoods.csv/.geojson. Quarterly updates (latest NYC snapshot Sep 14, 2026). License **CC BY 4.0**. One snapshot may be under 1 GB on its own.
 - **NYC 311 Service Requests (2020–present)** — https://data.cityofnewyork.us/Social-Services/311-Service-Requests-from-2010-to-Present/erm2-nwe9 — ~23M rows, updated daily, Socrata API (dataset id `erm2-nwe9`), includes complaint type, borough, zip, latitude/longitude. Pushes the combined data well over 1 GB.
 - Idea: help travelers choose a neighborhood/listing using price, reviews, and complaint data (noise, sanitation); could also be framed as a pricing tool for hosts.
 
@@ -34,8 +34,8 @@ Related: Spark class Nov 6, Quiz 4 (Spark) Nov 13; agentic AI class Nov 13, Assi
 | Role | Technology |
 |---|---|
 | Transform (big data) | Spark / PySpark — clean 311 + calendar data, map complaints to Airbnb neighborhoods |
-| NoSQL store (**main serving store**) | MongoDB: `neighbourhoods` (230 docs with Spark-computed score parts, monthly complaint series, registration share) and `listings` (~30K docs with amenities + 5 recent reviews). Serves every app page. |
-| SQL store (**minor**, metadata/reporting) | PostgreSQL: `etl_run` (run log), `dq_check` (quality results), `complaint_monthly` (~28K rows for SQL reporting); serves `/api/pipeline/status`. Rebalanced Nov 5 per lecturer advice. |
+| NoSQL store (**main serving store**) | MongoDB: `neighbourhoods` (223 docs, one per neighborhood with listings, with Spark-computed score parts, monthly complaint series, registration share) and `listings` (~30K docs with amenities + 5 recent reviews). Serves every app page. |
+| SQL store (**minor**, metadata/reporting) | PostgreSQL: `etl_run` (run log), `dq_check` (quality results), `complaint_monthly` (~26K rows for SQL reporting); serves `/api/pipeline/status`. Rebalanced Nov 5 per lecturer advice. |
 | API + web UI | Flask — API routes plus an HTML page that calls them |
 | Stretch goal | Agentic AI (LangChain or LLM API) that answers questions by querying the databases |
 
@@ -48,6 +48,7 @@ Python is the implementation language and is not counted as one of the 3 technol
 2. `02_transform_spark.ipynb` — clean and aggregate with PySpark
 3. `03_load_databases.ipynb` — create Postgres tables / MongoDB collections and load (rerunnable)
 4. `04_api_demo.ipynb` — Flask API and web page (run with `app.run(port=5000, use_reloader=False)`)
+5. `05_evidence.ipynb` — exploratory checks on the gold layer (pandas only, `nycstay.analysis`): is the livability measure meaningful, and how do price and complaints relate. Added Nov 9.
 
 ~~Non-Python pieces go inside notebooks~~. **Changed Nov 7:** notebooks call the `nycstay` package in `src/` (hybrid design, see docs/architecture.md). 04 uses Flask's test client; the live page runs with `make serve`.
 
@@ -57,7 +58,11 @@ Python is the implementation language and is not counted as one of the 3 technol
 - Raw data moved to `data/raw/inside_airbnb/nyc/{2026-09-14,2025-12-04}/` and `data/raw/nyc_311/2026-11-06/` (full 2020-present export, 16.3 GB, 44 columns). Data dictionary + API endpoint note moved to `docs/references/`.
 - Analysis window in `config.py`: **2024-09-15 to 2026-09-14** (SODA count Nov 7: 7,551,287 rows). The proposal doc uses this window since Nov 8.
 - Environment: Python 3.12 via uv (`make setup` = `uv sync`), MongoDB 7.0.14 + PostgreSQL 16.4 in Docker on host ports **27018 / 5433** (a Homebrew PostgreSQL already uses 5432 on this Mac), `make doctor` checks a machine. Windows teammates use WSL 2. Java 17 (Homebrew OpenJDK 17.0.21) installed Nov 7. `get_spark()` pins Spark's Python workers to the .venv interpreter (Homebrew Python 3.14 on PATH caused PYTHON_VERSION_MISMATCH).
-- Verified Nov 7: 32 tests pass (3 Spark tests skip without Java), ruff clean, notebook 01 ran end to end (run logged in PostgreSQL), notebooks 03 + 04 ran on synthetic gold data in throwaway databases. Nov 7 env check: all 35 tests pass incl. Spark; real listings clean to 29,918 rows (19,210 priced); a 20K-row 311 sample cleans to 19,648 rows, 98.6% matched to a neighbourhood. The 311 export is sorted newest first. Full notebook 02 not yet run.
+- Verified Nov 7: 32 tests pass (3 Spark tests skip without Java), ruff clean, notebook 01 ran end to end (run logged in PostgreSQL), notebooks 03 + 04 ran on synthetic gold data in throwaway databases. Nov 7 env check: all 35 tests pass incl. Spark; real listings clean to 29,918 rows (19,210 priced); a 20K-row 311 sample cleans to 19,648 rows, 98.6% matched to a neighborhood. The 311 export is sorted newest first.
+- **First full run, Nov 9:** notebook 02 ran on the real data in 39 s, all checks passed: 29,918 listings (64.2% priced), 7,421,139 cleaned 311 complaints (1.4% with no neighborhood), 223 neighborhoods in gold, 167 of them scored (5+ priced listings in some room type, `MIN_PRICED_LISTINGS` in `config.py`).
+- **Livability metric, Nov 9:** notebook 05 showed that complaints per 100 listings mostly tracks how few Airbnbs an area has (rank correlation with listing count −0.70; Midtown and Hell's Kitchen came out among the quietest). Complaints per km² of land does not (+0.63, i.e. busier areas are louder). The proposal and the code now use **per km²**: `transform/scores.py` scores `complaints_per_km2` (areas from `nycstay/areas.py`), MongoDB stores `area_km2` + `complaints_per_km2`, and the web page shows complaints/km². Re-ran 02 → 03 → 05 → 04 on Nov 9 (etl_run 5–7); quietest gold neighborhoods are now Edgemere, Sea Gate, Bergen Beach.
+- **Livability counts all five complaint groups** (noise, sanitation, heat/hot water, rodents/pests, other). Decided Nov 9 to keep "other"; the slides, doc and evidence numbers are built on it.
+- Evidence numbers (entire homes, 146 areas with 5+ priced listings): median of area medians $164/night; quietest quarter ≤ 7,111 complaints/km²; price vs per km² ρ = +0.42; 25 areas are at or below the median price and in the quietest quarter (13 Queens, 5 Staten Island, 5 Bronx, 2 Brooklyn); 23 quiet areas at ≤ $150. Review scores barely differ across complaint quartiles (4.73–4.78).
 
 ### Repo and team workflow
 - Repo lives **outside iCloud** (e.g. `~/Projects/apan5400-term-project`); iCloud can corrupt `.git` and offload files.
@@ -73,7 +78,7 @@ Scraped Dec 4–11, 2025 (= 2025 Q4, a free snapshot). ~860 MB uncompressed in t
 | listings.csv.gz | 36,261 | 85 | ~75 MB |
 | calendar.csv.gz | 13,235,283 (Dec 2025–Dec 2026) | 7 | ~475 MB |
 | reviews.csv.gz | 991,640 (2009–Dec 2025) | 6 | ~307 MB |
-| neighbourhoods.csv / .geojson | 230 neighbourhoods | — | small |
+| neighborhoods.csv / .geojson | 230 neighborhoods | — | small |
 
 `listings.csv` and `reviews.csv` (uncompressed) are summary subsets of the `.gz` files.
 
@@ -90,14 +95,14 @@ Profiled Nov 5, 2026. Scraped Sep 14–15, 2026 (latest NYC snapshot, free). ~77
 | listings.csv.gz | 29,918 | 90 | ~78 MB |
 | calendar.csv.gz | 10,920,077 (Sep 2026–Sep 2027) | 5 | ~379 MB |
 | reviews.csv.gz | 999,099 (May 2009–Sep 2026) | 6 | ~312 MB |
-| neighbourhoods.csv / .geojson | same as Dec 2025 | — | small |
+| neighborhoods.csv / .geojson | same as Dec 2025 | — | small |
 
 **Findings (compared with Dec 2025):**
 - **Price is back in listings:** 19,406 of 29,918 listings (64.9%) have `price`. Median ~$182/night, range $17.70–$31,537.82, so outliers need capping or filtering. `estimated_revenue_l365d` is 35.1% empty, so it's mostly filled in.
 - **The calendar has no price column at all.** Its columns are `listing_id, date, available, minimum_nights, maximum_nights`, so there are no per-date prices. Price features have to use the listing-level `price` (one value per listing per snapshot).
 - 80.7% of listings require a 30+ night minimum and 82.9% have no `license`. That's slightly lower than Dec 2025, but the market is still mostly monthly stays.
 - Review scores are 27.1% empty.
-- **Implication:** build on the Sep 2026 snapshot (as the primary one, or alongside Dec 2025). Price-based features ("under $X/night", price vs. complaints by neighbourhood) are now possible at the listing level. The paid archived request is probably no longer needed just to get prices.
+- **Implication:** build on the Sep 2026 snapshot (as the primary one, or alongside Dec 2025). Price-based features ("under $X/night", price vs. complaints by neighborhood) are now possible at the listing level. The paid archived request is probably no longer needed just to get prices.
 
 ### NYC 311 download plan (superseded Nov 6–7: full bulk export downloaded; Spark filters it; `extract/nyc311.py` keeps the API path for checks/refreshes)
 - **Endpoint (SODA2, no login needed):** `https://data.cityofnewyork.us/resource/erm2-nwe9.csv` — same dataset as `.../erm2-nwe9.json`; only the extension sets the format. Use `.csv` for bulk download (smaller, Spark-friendly), `.json` for quick checks like row counts. SODA3 (`/api/v3/views/...`) requires authentication — not needed.
@@ -151,14 +156,17 @@ while True:
 - Reframe the use case around what the data supports (e.g. neighborhood insights for 30+ night renters, or short-term rental compliance and neighborhood impact with 311 data).
 - ~~Inside Airbnb archived data request~~. **Decided Nov 5: not needed.** The free Sep 2026 snapshot has listing prices.
 - Store snapshots in dated folders without spaces, e.g. `data/raw/inside_airbnb/nyc/2025-12-04/` — every snapshot uses the same file names.
-- ~~Presentation date and setup files~~. Answered by the lecturer on Nov 5: present **Dec 4** (slides + demo due then); final code due Dec 14. Any setup is fine (docker-compose OK), but notebooks are highly recommended. **"As this is a Big Data application, PostgreSQL should not be the main focus"**, so lead with Spark, the data lake and MongoDB, and keep Postgres as a small serving layer. **Done Nov 5** in the proposal doc: MongoDB is the main store, PostgreSQL holds metadata, and Spark computes all scores. The AWS estimate is now ~$35–105 for a demo and ~$320–570 for production per month (unverified). Still unconfirmed: final slide limit (10 vs 12).
+- ~~Presentation date and setup files~~. Answered by the lecturer on Nov 5: present **Dec 4** (slides + demo due then); final code due Dec 14. Any setup is fine (docker-compose OK), but notebooks are highly recommended. **"As this is a Big Data application, PostgreSQL should not be the main focus"**, so lead with Spark, the data lake and MongoDB, and keep Postgres as a small serving layer. **Done Nov 5** in the proposal doc: MongoDB is the main store, PostgreSQL holds metadata, and Spark computes all scores. The AWS estimate is now ≈ $32–40 a month for the cloud demo and ≈ $160–280 for production (10 cities, daily), checked Nov 8 with the AWS Pricing Calculator. Still unconfirmed: final slide limit (10 vs 12).
 - ~~Proposal rubric~~. Found Nov 5: Use Case & Data 30 · Technical Viability & Relevance 40 (≥3 course technologies with solid rationale) · Scalability 30 (future scalability, cloud computing resources and their costs). Submit as .ppt/.pptx or PDF.
 - Assign the 4 roles (e.g. ETL/Spark, data stores, Flask/demo, architecture/governance + agent). Names are in the proposal doc; mapping members to roles still TBD.
 - ~~Run the 311 extract and decide the join~~. Done Nov 7: full export downloaded; spatial join of lat/long to `neighbourhoods.geojson` in Spark (Shapely STRtree via `mapInPandas`).
 - ~~Decide whether to update the proposal doc to the Sep 2024–Sep 2026 window~~. Done Nov 8: the doc uses 2024-09-15 to 2026-09-14 (7,551,287 requests) and describes the 16.3 GB bulk export, with the SODA API only for row-count checks and refreshes.
-- Install Java 17 and run notebook 02 on the real data; then tune quality thresholds (e.g. 311 null-neighbourhood rate ≤ 10%).
+- ~~Install Java 17 and run notebook 02 on the real data~~. Done Nov 9 (see Code repo). Still to tune quality thresholds against the real numbers (e.g. 311 null-neighbourhood rate ≤ 10%; actual 1.4%).
+- ~~Switch `scores.py` livability from per 100 listings to per km²~~. Done Nov 9.
 - ~~A full 311 CSV export may have been started~~. It finished: it's the 16.3 GB file in `data/raw/nyc_311/2026-11-06/`.
 
 ## Proposal draft
-- Written as a Claude Doc on Nov 5: https://claude.ai/artifact/V6phfBQ8Un2f3crHGoroko. Working title "NYC Stay Lens" (30+ night renters). Restructured Nov 5 into the 7 parts of docs/Project tips.docx: Executive summary, Introduction, General description, Specific requirements, Database engine (Postgres vs MySQL, MongoDB vs Cassandra), Data lake components (architecture, 3 lake configs, ETL, recovery/continuity), Data governance. These are followed by Scalability + AWS cost (~$35–105 demo / ~$320–570 production per month, unverified), Team roles + timeline, and Risks. All open questions are resolved.
-- The doc is the source of truth. `proposal/APAN 5400 Term Project Proposal.docx` and `.pdf` are exports of it (PDF on letter paper), last re-exported Nov 8. Edit the doc, then export again; don't edit the files by hand.
+- Written as a Claude Doc on Nov 5: https://claude.ai/artifact/V6phfBQ8Un2f3crHGoroko. Working title "NYC Stay Lens" (30+ night renters). Restructured Nov 5 into the 7 parts of docs/Project tips.docx: Executive summary, Introduction, General description, Specific requirements, Database engine (Postgres vs MySQL, MongoDB vs Cassandra), Data lake components (architecture, 3 lake configs, ETL, recovery/continuity), Data governance. These are followed by Scalability + AWS cost (≈ $32–40 demo / ≈ $160–280 production per month), Team roles + timeline, and Risks. All open questions are resolved.
+- Nov 9 rubric pass: the doc now opens with a decision request and the client: housing placement teams that find furnished NYC housing for people staying 1–6 months (corporate housing / relocation firms placing interns and new hires, e.g. SIRVA, Weichert; university offices housing visiting scholars; staffing agencies placing travel nurses; broadened from intern housing programs alone so the users are many organizations), adds an "Evidence from our data" section, problem-tied success criteria, and a "Risks and assumptions" table (assumption · how it fails · early signal · fallback).
+- Slides: `proposal/NYC_Stay_Lens_Proposal.pptx` (11 slides, Nov 9): title · summary + ask · problem & organization · evidence (two charts from notebook 05) · data sources · architecture · design choices · governance · scalability · success criteria + risks · team. Slides, doc, notebooks and docs use US "neighborhood" in prose; `neighbourhood` stays only in code, field, file and collection names (Inside Airbnb's spelling).
+- The doc is the source of truth. `proposal/APAN 5400 Term Project Proposal.docx` and `.pdf` are exports of it (PDF on letter paper), last re-exported Nov 9. Edit the doc, then export again; don't edit the files by hand.

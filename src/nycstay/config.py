@@ -58,6 +58,12 @@ NYC_BBOX = {"min_lon": -74.26, "max_lon": -73.69, "min_lat": 40.49, "max_lat": 4
 # Nightly prices outside this range are flagged as outliers and kept out of medians.
 PRICE_MIN, PRICE_MAX = 20.0, 2000.0
 
+# A neighbourhood needs at least this many priced listings to get a score (fewer is too noisy).
+MIN_PRICED_LISTINGS = 5
+
+# Evidence notebook: "quiet" = the lowest quarter of neighbourhoods by 311 complaints per km2.
+QUIET_QUANTILE = 0.25
+
 # Livability groups for 311 complaints (rules live in transform/nyc311.py).
 COMPLAINT_GROUPS = ("noise", "sanitation", "heat_hot_water", "rodents_pests", "other")
 

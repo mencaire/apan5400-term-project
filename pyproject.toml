@@ -20,6 +20,7 @@ dependencies = [
     "pymongo>=4.8",           # main serving store
     "psycopg[binary]>=3.2",   # metadata / reporting store
     "flask>=3.0",             # REST API + web UI
+    "matplotlib>=3.11.2",
 ]
 
 [project.optional-dependencies]

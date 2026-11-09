@@ -9,7 +9,7 @@ from __future__ import annotations
 from pyspark.sql import Column, DataFrame, Window
 from pyspark.sql import functions as F
 
-MIN_PRICED_LISTINGS = 5  # fewer priced listings than this -> no score (too noisy)
+from nycstay.config import MIN_PRICED_LISTINGS
 
 
 def complaints_monthly(complaints: DataFrame) -> DataFrame:
@@ -24,9 +24,15 @@ def complaints_monthly(complaints: DataFrame) -> DataFrame:
 
 
 def neighbourhood_stats(
-    listings: DataFrame, open_share: DataFrame, complaints: DataFrame
+    listings: DataFrame, open_share: DataFrame, complaints: DataFrame, areas: DataFrame
 ) -> DataFrame:
-    """One row per neighbourhood and room type with the raw inputs to each score."""
+    """One row per neighbourhood and room type with the raw inputs to each score.
+
+    `areas` has one row per neighbourhood with its land area (`neighbourhood`, `area_km2`,
+    from `nycstay.areas.neighbourhood_areas`). Livability is complaints per km² of land:
+    dividing by the number of Airbnb listings instead mostly measured how few listings an
+    area has (notebook 05_evidence).
+    """
     per_room = (
         listings.join(open_share, "id", "left")
         .groupBy("neighbourhood", "borough", "room_type")
@@ -52,8 +58,9 @@ def neighbourhood_stats(
     return (
         per_room.join(per_nbhd, "neighbourhood", "left")
         .join(complaint_totals, "neighbourhood", "left")
+        .join(areas.select("neighbourhood", "area_km2"), "neighbourhood", "left")
         .fillna({"n_complaints": 0})
-        .withColumn("complaints_per_100", F.col("n_complaints") * 100.0 / F.col("n_listings_all"))
+        .withColumn("complaints_per_km2", F.col("n_complaints") / F.col("area_km2"))
     )
 
 
@@ -76,5 +83,5 @@ def add_scores(stats: DataFrame) -> DataFrame:
         stats.withColumn("score_cost", _pct_rank("median_price", higher_is_better=False))
         .withColumn("score_availability", _pct_rank("avg_open_share", higher_is_better=True))
         .withColumn("score_reviews", _pct_rank("avg_review_score", higher_is_better=True))
-        .withColumn("score_livability", _pct_rank("complaints_per_100", higher_is_better=False))
+        .withColumn("score_livability", _pct_rank("complaints_per_km2", higher_is_better=False))
     )

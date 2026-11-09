@@ -31,7 +31,8 @@ def test_neighbourhood_documents_shape():
                 "neighbourhood": "Astoria", "borough": "Queens", "room_type": "Private room",
                 "n_listings": 40, "n_priced": 30, "median_price": 95.0, "avg_open_share": 0.4,
                 "avg_review_score": 4.8, "n_listings_all": 100, "registered_share": 0.1,
-                "complaints_per_100": 310.0, "score_cost": 70, "score_availability": 50,
+                "area_km2": 2.5, "complaints_per_km2": 124.0, "score_cost": 70,
+                "score_availability": 50,
                 "score_reviews": 80, "score_livability": 60,
             }
         ]
@@ -42,6 +43,7 @@ def test_neighbourhood_documents_shape():
     )
     [doc] = neighbourhood_documents(scores, monthly)
     assert doc["_id"] == "astoria"
+    assert (doc["area_km2"], doc["complaints_per_km2"]) == (2.5, 124.0)
     assert doc["room_types"][0]["scores"] == {
         "cost": 70,
         "availability": 50,

@@ -74,7 +74,7 @@ class MongoRepository:
             {"$limit": limit},
             {
                 "$project": {
-                    "name": 1, "borough": 1, "match_score": 1, "complaints_per_100": 1,
+                    "name": 1, "borough": 1, "match_score": 1, "complaints_per_km2": 1,
                     "registered_share": 1, "median_price": "$room.median_price",
                     "n_listings": "$room.n_listings", "avg_review_score": "$room.avg_review_score",
                     "avg_open_share": "$room.avg_open_share", "scores": "$room.scores",

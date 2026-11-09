@@ -1,7 +1,8 @@
 """MongoDB: the main serving store.
 
 Two collections, each shaped so one app page = one query:
-  neighbourhoods  230 docs: scores per room type, monthly complaint series, registration share
+  neighbourhoods  223 docs (one per neighbourhood with listings): scores per room type,
+                  monthly complaint series, registration share
   listings        ~30K docs: listing facts, amenities, 5 most recent reviews
 Collections are rebuilt in a staging collection and swapped in with a rename, so the app
 never sees a half-loaded collection.
@@ -100,7 +101,8 @@ def neighbourhood_documents(scores: pd.DataFrame, monthly: pd.DataFrame) -> list
                     "borough": first.borough,
                     "n_listings": first.n_listings_all,
                     "registered_share": first.registered_share,
-                    "complaints_per_100": first.complaints_per_100,
+                    "area_km2": first.area_km2,
+                    "complaints_per_km2": first.complaints_per_km2,
                     "room_types": room_types,
                     "complaints_monthly": months.to_dict("records"),
                 }

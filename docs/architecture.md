@@ -8,7 +8,7 @@ How the repository is organised and why. For setting up a laptop, see
 | Requirement (course / professor) | Design answer |
 |---|---|
 | End-to-end implementation in Python notebooks (highly recommended) | Four numbered notebooks are the pipeline; `make pipeline` runs 01-03 headless |
-| Big data processing | PySpark over a 16 GB, 7.5M-row (in window) 311 export plus ~12M calendar rows |
+| Big data processing | PySpark over a 16 GB, 7.5M-row (in window) 311 export plus 10.9M calendar rows |
 | A data store chosen for the use case; "PostgreSQL should not be the main focus" | MongoDB is the serving store; PostgreSQL holds only metadata and one small fact table |
 | ETL with data quality | Medallion zones (raw → curated → gold), quality checks at every stage, logged runs |
 | Group of four working in parallel | Package split by stage, one owner per area, pinned environment, tests, pre-commit |
@@ -44,6 +44,7 @@ flowchart LR
 | `02_transform_spark` | `data/raw` | `data/curated`, `data/gold` | yes |
 | `03_load_databases` | `data/gold` | MongoDB, PostgreSQL | no (pandas) |
 | `04_api_demo` | MongoDB, PostgreSQL | nothing | no |
+| `05_evidence` | `data/gold` | nothing (charts) | no (pandas) |
 
 The **gold zone is the hand-off point**. Notebook 03 needs only `data/gold/` (a few MB), so
 teammates working on the app can copy it from the team drive and skip Spark entirely.
@@ -77,6 +78,8 @@ src/nycstay/
 ├── extract/         download / locate raw files            (requests; no Spark)
 ├── transform/       Spark session, cleaning, geo join, scores  (the only Spark code)
 ├── quality.py       CheckResult rules, shared by all stages     (pure Python + Spark helpers)
+├── areas.py         km² per neighborhood polygon                (Shapely; used by transform + analysis)
+├── analysis.py      evidence checks on the gold layer           (pandas; notebook 05)
 ├── load/            MongoDB loader, PostgreSQL run logger       (pymongo, psycopg)
 ├── api/             Flask app factory, Repository, HTML page    (no Spark import)
 └── doctor.py        environment self-check for teammates
@@ -108,7 +111,7 @@ Rules that keep the layers clean:
 
 | Collection | Docs | Shape | Indexes |
 |---|---|---|---|
-| `neighbourhoods` | ~220 | `_id` slug, borough, `room_types[]` (median price, open share, review score, `scores{cost, availability, reviews, livability}`), `complaints_monthly[]` (24 months × 5 groups), `registered_share` | `borough`, `room_types.room_type` |
+| `neighbourhoods` | 223 | `_id` slug, borough, `room_types[]` (median price, open share, review score, `scores{cost, availability, reviews, livability}`), `area_km2`, `complaints_per_km2`, `complaints_monthly[]` (24 months × 5 groups), `registered_share` | `borough`, `room_types.room_type` |
 | `listings` | ~30K | listing facts, `amenities[]`, `recent_reviews[]` (5 newest), `open_share_365`, `is_registered` | `(neighbourhood, room_type, price)`, `minimum_nights` |
 
 - Ranking (FR1) runs as an aggregation pipeline inside MongoDB. The user's weights are
@@ -123,7 +126,7 @@ Rules that keep the layers clean:
 |---|---|
 | `etl_run` | one row per notebook run: snapshot, status, timings, rows out (lineage) |
 | `dq_check` | every quality check result, linked to its run |
-| `complaint_monthly` | neighbourhood × month × group counts (<100K rows) for SQL reporting |
+| `complaint_monthly` | neighborhood × month × group counts (<100K rows) for SQL reporting |
 | view `latest_run` | latest run per notebook, served at `/api/pipeline/status` (FR8) |
 
 The schema is in `sql/001_metadata_schema.sql`. It is idempotent: it runs when the
