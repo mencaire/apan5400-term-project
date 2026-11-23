@@ -67,6 +67,9 @@ is `api/schemas.py`, published at `/api/docs`. Full rationale: `docs/architectur
   8000 (`API_PORT`), the page dev server on 5173 (it forwards `/api` to 8000).
 - Notebooks are stored without outputs (nbstripout); `make submission` copies them from
   the working copy, so run them first.
+- Pinned tool versions: Python 3.12 (`.python-version`), Node 22 (`web/.nvmrc`; npm has
+  `engine-strict`, so other Node versions fail `npm ci`), Java 17, uv >= 0.13. `make doctor`
+  checks all of them.
 - Spark needs Java 17. `get_spark()` pins Spark's Python workers to the `.venv`
   interpreter; don't remove that (a system Python 3.14 caused version-mismatch errors).
 - 311 analysis period: 2024-09-15 to 2026-09-14 (ends on the primary Airbnb snapshot).
