@@ -20,11 +20,13 @@ LISTING_COLUMNS = [
 ]  # fmt: skip
 
 
+# TODO(Minqi Peng, package B): implement parse_price; see the docstring.
 def parse_price(col: str | Column) -> Column:
     """'$1,234.00' -> 1234.0 as a double column (null when empty)."""
     raise NotImplementedError
 
 
+# TODO(Minqi Peng, package B): implement clean_listings; see the docstring.
 def clean_listings(spark: SparkSession, snapshot: str) -> DataFrame:
     """Typed listings for one snapshot (curated zone).
 
@@ -37,11 +39,13 @@ def clean_listings(spark: SparkSession, snapshot: str) -> DataFrame:
     raise NotImplementedError
 
 
+# TODO(Minqi Peng, package B): implement availability; see the docstring.
 def availability(spark: SparkSession, snapshot: str) -> DataFrame:
     """Per listing (column id): open_share_365 (share of available nights), calendar_days."""
     raise NotImplementedError
 
 
+# TODO(Minqi Peng, package B): implement recent_reviews; see the docstring.
 def recent_reviews(spark: SparkSession, snapshot: str, n: int = 5) -> DataFrame:
     """Per listing (column id): recent_reviews, the n newest {date, comments}.
 

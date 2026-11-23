@@ -19,6 +19,7 @@ KM_PER_DEG_LAT = 110.57
 KM_PER_DEG_LON = 111.32 * math.cos(math.radians(40.7))
 
 
+# TODO(Minqi Peng, package C): implement neighbourhood_areas; see the docstring.
 def neighbourhood_areas(geojson: dict) -> pd.Series:
     """Land area in km² per neighbourhood name; features with the same name are summed.
 

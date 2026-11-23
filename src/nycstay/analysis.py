@@ -11,6 +11,7 @@ from __future__ import annotations
 import pandas as pd
 
 
+# TODO(Jinglin Zhu, package F): implement livability_table; see the docstring.
 def livability_table(scores: pd.DataFrame) -> pd.DataFrame:
     """One row per neighbourhood: listings, complaints, and two ways to normalise them.
 
@@ -21,11 +22,13 @@ def livability_table(scores: pd.DataFrame) -> pd.DataFrame:
     raise NotImplementedError
 
 
+# TODO(Jinglin Zhu, package F): implement rank_correlation; see the docstring.
 def rank_correlation(a: pd.Series, b: pd.Series) -> float:
     """Spearman rank correlation (Pearson on ranks), rounded to 2 places."""
     raise NotImplementedError
 
 
+# TODO(Jinglin Zhu, package F): implement price_vs_livability; see the docstring.
 def price_vs_livability(
     scores: pd.DataFrame, livability: pd.DataFrame, room_type: str = "Entire home/apt"
 ) -> pd.DataFrame:

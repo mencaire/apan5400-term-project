@@ -122,6 +122,7 @@ class RunLogger:
         self.finish(exc)
 
 
+# TODO(Haosheng Cao, package D): implement load_complaint_monthly; see the docstring.
 def load_complaint_monthly(conn: psycopg.Connection, monthly: pd.DataFrame) -> int:
     """Replace complaint_monthly with the gold rows (TRUNCATE + COPY). Returns rows loaded.
 
@@ -131,9 +132,22 @@ def load_complaint_monthly(conn: psycopg.Connection, monthly: pd.DataFrame) -> i
     raise NotImplementedError
 
 
+# TODO(Haosheng Cao, package D): implement latest_runs; see the docstring.
 def latest_runs(conn: psycopg.Connection) -> list[dict]:
     """Latest run per notebook (view latest_run) with n_checks and n_failed from dq_check.
 
     Feeds /api/pipeline/status. Skeleton: implement after the job split.
+    """
+    raise NotImplementedError
+
+
+# TODO(Haosheng Cao, package D): implement create_readonly_role; see the docstring.
+def create_readonly_role(conn: psycopg.Connection, role: str, password: str) -> None:
+    """Create (or update) a login role that can only SELECT, with
+    statement_timeout = QUERY_TIMEOUT_MS (config.py).
+
+    The API and the agent connect as this role (API_POSTGRES_USER / API_POSTGRES_PASSWORD
+    in .env). Idempotent, so notebook 03 can run it on every load.
+    Skeleton: implement after the job split (package D).
     """
     raise NotImplementedError

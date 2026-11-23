@@ -23,6 +23,7 @@ SNAPSHOT_FILES: dict[str, str] = {
 }
 
 
+# TODO(Minqi Peng, package A): implement download_snapshot; see the docstring.
 def download_snapshot(snapshot: str, overwrite: bool = False, timeout: int = 300) -> list[Path]:
     """Download every file in SNAPSHOT_FILES for one snapshot into its raw folder.
 
@@ -33,6 +34,7 @@ def download_snapshot(snapshot: str, overwrite: bool = False, timeout: int = 300
     raise NotImplementedError
 
 
+# TODO(Minqi Peng, package A): implement inventory; see the docstring.
 def inventory(snapshots: tuple[str, ...] | list[str]) -> pd.DataFrame:
     """One row per expected file: snapshot, file, exists (bool), size_mb (float or None)."""
     raise NotImplementedError

@@ -67,6 +67,15 @@ QUIET_QUANTILE = 0.25
 # Livability groups for 311 complaints (rules live in transform/nyc311.py).
 COMPLAINT_GROUPS = ("noise", "sanitation", "heat_hot_water", "rodents_pests", "other")
 
+# --- Web app (FastAPI + the web/ front end) ---------------------------------------------
+API_HOST = os.getenv("API_HOST", "127.0.0.1")
+API_PORT = int(os.getenv("API_PORT", "8000"))
+# The built front end (`npm run build` in web/). The API serves it at / when it exists.
+WEB_DIST_DIR = PROJECT_ROOT / "web" / "dist"
+# Every database call made by the API gives up after this long (MongoDB maxTimeMS,
+# PostgreSQL statement_timeout), so one slow query can't hang the demo.
+QUERY_TIMEOUT_MS = 2_000
+
 
 @dataclass(frozen=True)
 class Settings:

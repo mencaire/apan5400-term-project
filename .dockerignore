@@ -1,0 +1,14 @@
+# Keep the image build context small: no data, environments, or build output.
+.git
+.env
+data
+.venv
+**/__pycache__
+.pytest_cache
+.ruff_cache
+web/node_modules
+web/dist
+notebooks
+proposal
+docs
+submission

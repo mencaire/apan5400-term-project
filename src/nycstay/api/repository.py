@@ -2,8 +2,10 @@
 so tests can pass an in-memory fake and the LLM agent chat (FR7) can reuse the same
 query functions as tools.
 
-Architecture: MongoDB (neighbourhoods, listings) -> Repository -> Flask routes. Must not
-import pyspark (the web app runs without Java).
+Architecture: MongoDB (neighbourhoods, listings) -> Repository -> FastAPI routes. Must not
+import pyspark (the web app runs without Java). Every query passes
+max_time_ms=QUERY_TIMEOUT_MS (config.py), so a slow query fails fast instead of hanging
+the page; in production the connection uses the read-only user (sql/002, load/mongo.py).
 
 Skeleton: Weights and the Repository interface are kept; MongoRepository is stubs only.
 """
@@ -15,6 +17,7 @@ from typing import Any, Protocol
 
 from pymongo.database import Database
 
+from nycstay.config import QUERY_TIMEOUT_MS  # noqa: F401  (used by the implementation)
 from nycstay.load.mongo import SCORE_PARTS
 
 
@@ -46,6 +49,8 @@ class Repository(Protocol):
     ) -> list[dict[str, Any]]: ...  # fmt: skip
     def listing(self, listing_id: str) -> dict[str, Any] | None: ...
     def compliance(self) -> list[dict[str, Any]]: ...
+    def map_features(self) -> dict[str, Any]: ...
+    def ping(self) -> str: ...
 
 
 class MongoRepository:
@@ -54,6 +59,7 @@ class MongoRepository:
     def __init__(self, db: Database):
         self.db = db
 
+    # TODO(Pinrui Chen, package E): implement rank_neighbourhoods; see the docstring.
     def rank_neighbourhoods(
         self, room_type: str, max_price: float, weights: Weights, limit: int = 20
     ) -> list[dict[str, Any]]:
@@ -67,10 +73,12 @@ class MongoRepository:
         """
         raise NotImplementedError
 
+    # TODO(Pinrui Chen, package E): implement neighbourhood; see the docstring.
     def neighbourhood(self, neighbourhood_id: str) -> dict[str, Any] | None:
         """One neighbourhood document by _id (slug), or None."""
         raise NotImplementedError
 
+    # TODO(Pinrui Chen, package E): implement search_listings; see the docstring.
     def search_listings(
         self, neighbourhood: str | None = None, room_type: str | None = None,
         max_price: float | None = None, max_min_nights: int | None = None, limit: int = 50,
@@ -82,12 +90,25 @@ class MongoRepository:
         """
         raise NotImplementedError
 
+    # TODO(Pinrui Chen, package E): implement listing; see the docstring.
     def listing(self, listing_id: str) -> dict[str, Any] | None:
         """FR4. One listing document by _id, with amenities and recent reviews, or None."""
         raise NotImplementedError
 
+    # TODO(Pinrui Chen, package E): implement compliance; see the docstring.
     def compliance(self) -> list[dict[str, Any]]:
         """FR5. name, borough, n_listings, registered_share per neighbourhood, highest first."""
+        raise NotImplementedError
+
+    # TODO(Pinrui Chen, package E): implement map_features; see the docstring.
+    def map_features(self) -> dict[str, Any]:
+        """Map. GeoJSON FeatureCollection of every neighbourhood: geometry plus properties
+        {id, name, borough}. Project only those fields (geometry is the bulk of each doc)."""
+        raise NotImplementedError
+
+    # TODO(Pinrui Chen, package E): implement ping; see the docstring.
+    def ping(self) -> str:
+        """Health check: the MongoDB server version, or raise if it is unreachable."""
         raise NotImplementedError
 
 

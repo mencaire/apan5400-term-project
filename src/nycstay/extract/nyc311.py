@@ -33,6 +33,7 @@ KEEP_COLUMNS: list[tuple[str, str]] = [
 API_FIELDS = [api for api, _ in KEEP_COLUMNS]
 
 
+# TODO(Minqi Peng, package A): implement find_export_file; see the docstring.
 def find_export_file(export_date: str | None = None) -> Path:
     """Path of the bulk CSV in config.nyc311_export_dir(export_date).
 
@@ -41,11 +42,13 @@ def find_export_file(export_date: str | None = None) -> Path:
     raise NotImplementedError
 
 
+# TODO(Minqi Peng, package A): implement read_header; see the docstring.
 def read_header(path: Path) -> list[str]:
     """Column names of a CSV export, reading only the first line (the file is 16 GB)."""
     raise NotImplementedError
 
 
+# TODO(Minqi Peng, package A): implement count_rows_api; see the docstring.
 def count_rows_api(start: date, end: date, timeout: int = 120) -> int:
     """Number of 311 requests created between start and end (inclusive), from the SODA API.
 
@@ -55,6 +58,7 @@ def count_rows_api(start: date, end: date, timeout: int = 120) -> int:
     raise NotImplementedError
 
 
+# TODO(Minqi Peng, package A): implement fetch_window; see the docstring.
 def fetch_window(
     start: date,
     end: date,

@@ -14,6 +14,7 @@ from __future__ import annotations
 from pyspark.sql import DataFrame
 
 
+# TODO(Minqi Peng, package C): implement complaints_monthly; see the docstring.
 def complaints_monthly(complaints: DataFrame) -> DataFrame:
     """Gold complaint_monthly: n_complaints per neighbourhood, borough, month, complaint_group.
 
@@ -22,6 +23,7 @@ def complaints_monthly(complaints: DataFrame) -> DataFrame:
     raise NotImplementedError
 
 
+# TODO(Minqi Peng, package C): implement neighbourhood_stats; see the docstring.
 def neighbourhood_stats(
     listings: DataFrame, open_share: DataFrame, complaints: DataFrame, areas: DataFrame
 ) -> DataFrame:
@@ -34,6 +36,7 @@ def neighbourhood_stats(
     raise NotImplementedError
 
 
+# TODO(Minqi Peng, package C): implement add_scores; see the docstring.
 def add_scores(stats: DataFrame) -> DataFrame:
     """Add score_cost, score_availability, score_reviews, score_livability (0-100, higher = better).
 

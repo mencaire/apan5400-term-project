@@ -35,21 +35,25 @@ GROUP_TYPES: dict[str, frozenset[str]] = {
 }
 
 
+# TODO(Minqi Peng, package B): implement classify_complaint; see the docstring.
 def classify_complaint(complaint_type: str | None) -> str:
     """Pure-Python group for one complaint type (same rules as complaint_group_col)."""
     raise NotImplementedError
 
 
+# TODO(Minqi Peng, package B): implement complaint_group_col; see the docstring.
 def complaint_group_col(col: str = "complaint_type") -> Column:
     """Spark column with the livability group; same rules as classify_complaint()."""
     raise NotImplementedError
 
 
+# TODO(Minqi Peng, package B): implement read_export; see the docstring.
 def read_export(spark: SparkSession, path: str) -> DataFrame:
     """Read the bulk export as strings and rename KEEP_COLUMNS headers to API field names."""
     raise NotImplementedError
 
 
+# TODO(Minqi Peng, package B): implement clean_requests; see the docstring.
 def clean_requests(df: DataFrame, start: date, end: date) -> DataFrame:
     """Typed, de-duplicated requests inside [start, end] with coordinates in NYC_BBOX.
 

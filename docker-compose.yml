@@ -1,4 +1,5 @@
 # Local data stores. Start with `make up` (or `docker compose up -d`).
+# The demo app container starts only with the "app" profile: `make app`.
 # Image versions are pinned so every team member runs the same setup.
 services:
   mongo:
@@ -37,6 +38,35 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+
+  # The demo app (web page + API). Only starts with the "app" profile: `make app`.
+  # Inside the Docker network the databases are reached by service name and their
+  # container ports, so these override the localhost values in .env.
+  app:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    container_name: nycstay-app
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    environment:
+      MONGO_HOST: mongo
+      MONGO_PORT: "27017"
+      MONGO_USER: ${MONGO_USER:-nycstay}
+      MONGO_PASSWORD: ${MONGO_PASSWORD:-change-me}
+      MONGO_DB: ${MONGO_DB:-nycstay}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: ${POSTGRES_USER:-nycstay}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+      POSTGRES_DB: ${POSTGRES_DB:-nycstay}
+    ports:
+      - "${API_PORT:-8000}:8000"
 
 volumes:
   mongo-data:

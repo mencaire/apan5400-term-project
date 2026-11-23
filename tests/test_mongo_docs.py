@@ -58,3 +58,14 @@ def test_neighbourhood_documents_shape():
     month = doc["complaints_monthly"][0]
     assert month["month"] == datetime(2024, 9, 1)
     assert (month["noise"], month["other"], month["sanitation"]) == (12, 3, 0)
+
+
+def test_json_schema_requires_api_fields():
+    from nycstay.load.mongo import json_schema
+
+    for name, fields in {
+        "neighbourhoods": {"_id", "name", "borough", "geometry", "room_types"},
+        "listings": {"_id", "neighbourhood", "room_type", "price"},
+    }.items():
+        schema = json_schema(name)["$jsonSchema"]
+        assert fields <= set(schema["required"]) | set(schema["properties"])
