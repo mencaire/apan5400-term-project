@@ -111,8 +111,6 @@ def test_parse_price(spark):
     ]
 
 
-# Package C (transform/scores.py): remove this skip once scores are implemented.
-@pytest.mark.skip(reason="skeleton: package C (scores) not implemented yet")
 @pytest.mark.spark
 def test_livability_scores_complaints_per_km2(spark):
     from nycstay.transform.scores import add_scores, neighbourhood_stats
@@ -281,3 +279,98 @@ def test_assign_neighbourhood_in_spark(spark, tmp_path):
         "c": (None, None),
         "d": (None, None),
     }
+
+
+# --- Package C: gold tables ---------------------------------------------------------------
+LISTING_SCHEMA = (
+    "id long, neighbourhood string, borough string, room_type string, price double, "
+    "price_valid boolean, review_scores_rating double, is_registered boolean"
+)
+
+
+@pytest.mark.spark
+def test_complaints_monthly_counts_and_drops_unmatched(spark):
+    from nycstay.transform.scores import complaints_monthly
+
+    sept, oct_ = date(2024, 9, 1), date(2024, 10, 1)
+    complaints = spark.createDataFrame(
+        [("Astoria", "Queens", sept, "noise")] * 3
+        + [("Astoria", "Queens", sept, "other"), ("Astoria", "Queens", oct_, "noise")]
+        + [(None, None, sept, "noise")],
+        "neighbourhood string, nbhd_borough string, month date, complaint_group string",
+    )
+    out = complaints_monthly(complaints)
+    assert out.columns == ["neighbourhood", "borough", "month", "complaint_group", "n_complaints"]
+    rows = {(r.month, r.complaint_group): r.n_complaints for r in out.collect()}
+    assert rows == {(sept, "noise"): 3, (sept, "other"): 1, (oct_, "noise"): 1}
+    assert dict(out.dtypes)["n_complaints"] == "int"
+
+
+@pytest.mark.spark
+def test_neighbourhood_stats_columns_and_values(spark):
+    from nycstay.transform.scores import neighbourhood_stats
+
+    listings = spark.createDataFrame(
+        [
+            (1, "Astoria", "Queens", "Private room", 100.0, True, 4.0, True),
+            (2, "Astoria", "Queens", "Private room", 300.0, True, 5.0, False),
+            (3, "Astoria", "Queens", "Private room", 5000.0, False, None, False),  # outlier
+            (4, "Astoria", "Queens", "Entire home/apt", None, False, 4.5, False),
+        ],
+        LISTING_SCHEMA,
+    )
+    open_share = spark.createDataFrame([(1, 0.2), (2, 0.6)], "id long, open_share_365 double")
+    complaints = spark.createDataFrame([("Astoria",)] * 10, "neighbourhood string")
+    areas = spark.createDataFrame([("Astoria", 4.0)], "neighbourhood string, area_km2 double")
+
+    out = neighbourhood_stats(listings, open_share, complaints, areas)
+    assert out.columns == [
+        "neighbourhood", "borough", "room_type", "n_listings", "n_priced", "median_price",
+        "avg_open_share", "avg_review_score", "n_listings_all", "registered_share",
+        "n_complaints", "area_km2", "complaints_per_km2",
+    ]  # fmt: skip
+    rows = {r.room_type: r for r in out.collect()}
+    room, home = rows["Private room"], rows["Entire home/apt"]
+    assert (room.n_listings, room.n_priced) == (3, 2)
+    assert room.median_price in (100.0, 300.0)  # approximate median of the priced listings
+    assert room.avg_open_share == pytest.approx(0.4)
+    assert room.avg_review_score == pytest.approx(4.5)
+    assert (home.n_priced, home.median_price) == (0, None)
+    for r in (room, home):  # neighbourhood-wide columns repeat on every room type
+        assert (r.n_listings_all, r.n_complaints) == (4, 10)
+        assert r.registered_share == pytest.approx(0.25)
+        assert r.complaints_per_km2 == pytest.approx(2.5)
+
+
+@pytest.mark.spark
+def test_add_scores_ranks_within_room_type_and_skips_small_samples(spark):
+    from nycstay.config import MIN_PRICED_LISTINGS
+    from nycstay.transform.scores import add_scores
+
+    enough, too_few = MIN_PRICED_LISTINGS, MIN_PRICED_LISTINGS - 1
+    stats = spark.createDataFrame(
+        [
+            ("Cheap", "Entire home/apt", enough, 100.0, 0.9, 4.9, 50.0),
+            ("Mid", "Entire home/apt", enough, 200.0, 0.5, 4.5, 10.0),
+            ("Dear", "Entire home/apt", enough, 300.0, 0.1, None, 30.0),
+            ("Tiny", "Entire home/apt", too_few, 50.0, 1.0, 5.0, 1.0),
+            ("Dear", "Private room", enough, 900.0, 0.0, 1.0, 30.0),  # alone in its room type
+        ],
+        "neighbourhood string, room_type string, n_priced int, median_price double, "
+        "avg_open_share double, avg_review_score double, complaints_per_km2 double",
+    )
+    rows = {(r.neighbourhood, r.room_type): r for r in add_scores(stats).collect()}
+    cheap, mid, dear = (rows[(n, "Entire home/apt")] for n in ("Cheap", "Mid", "Dear"))
+    assert (cheap.score_cost, mid.score_cost, dear.score_cost) == (100, 50, 0)
+    assert (cheap.score_availability, mid.score_availability, dear.score_availability) == (
+        100,
+        50,
+        0,
+    )
+    assert (cheap.score_reviews, mid.score_reviews, dear.score_reviews) == (100, 0, None)
+    assert (cheap.score_livability, mid.score_livability, dear.score_livability) == (0, 100, 50)
+    # Too few priced listings: no score at all, and it doesn't shift the others' ranks.
+    tiny = rows[("Tiny", "Entire home/apt")]
+    assert (tiny.score_cost, tiny.score_livability) == (None, None)
+    # Ranks are within room type: a lone private-room row is "best" on lower-is-better parts.
+    assert rows[("Dear", "Private room")].score_cost == 100

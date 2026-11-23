@@ -4,9 +4,10 @@ import pytest
 from nycstay.analysis import livability_table, price_vs_livability, rank_correlation
 from nycstay.areas import KM_PER_DEG_LAT, KM_PER_DEG_LON, neighbourhood_areas
 
-# Skeleton: these tests are the spec for code not written yet. Remove this line for a
-# module once its functions are implemented.
-pytestmark = pytest.mark.skip(reason="skeleton: not implemented yet")
+# Skeleton: the package F tests below are the spec for analysis.py, not written yet.
+# Remove `@skip_until_f` from each one once analysis.py is implemented. (The areas test
+# is package C and already runs.)
+skip_until_f = pytest.mark.skip(reason="skeleton: package F (analysis) not implemented yet")
 
 
 def _square(name: str, x0: float, size: float) -> dict:
@@ -53,6 +54,7 @@ def test_areas_in_km2_and_summed_by_name():
     assert areas["Split"] == pytest.approx(2 * 0.0001 * unit)
 
 
+@skip_until_f
 def test_livability_table_one_row_per_neighbourhood(scores):
     table = livability_table(scores).set_index("neighbourhood")
     assert len(table) == 2
@@ -62,12 +64,14 @@ def test_livability_table_one_row_per_neighbourhood(scores):
     assert table.loc["Split", "complaints_per_km2"] < table.loc["Big", "complaints_per_km2"]
 
 
+@skip_until_f
 def test_rank_correlation():
     a = pd.Series([1, 2, 3, 4])
     assert rank_correlation(a, a * 10) == 1.0
     assert rank_correlation(a, -a) == -1.0
 
 
+@skip_until_f
 def test_price_vs_livability_filters_room_type_and_sample_size(scores):
     livability = livability_table(scores)
     rooms = price_vs_livability(scores, livability, "Private room")
