@@ -246,7 +246,7 @@ call. Delete each TODO comment when the work under it is done.
 | `web/src/components/ListingDetail.jsx` | one listing with amenities and reviews (FR4) |
 | `web/src/components/AskPanel.jsx` | the agent chat panel (FR7) |
 | `notebooks/05_evidence.ipynb` | every `TODO` cell |
-| Tests | un-skip `tests/test_analysis.py` (with Minqi's `areas` test) |
+| Tests | in `tests/test_analysis.py`, remove `@skip_until_f` from the three analysis tests (the `areas` test already runs) |
 
 ### Minqi Peng: packages A (extract), B + C (Spark), G (agent), shared architecture
 

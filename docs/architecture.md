@@ -246,7 +246,7 @@ the top of each file; delete that line when the module is done.
 | C | Gold scores + land area | Minqi Peng | `transform/scores.py`, `areas.py` | 02 §4 | `test_transforms.py`, `test_analysis.py` (areas) | B |
 | D | Load to MongoDB + PostgreSQL, read-only users, validators | Haosheng Cao | `load/mongo.py` stubs (incl. `json_schema`, `create_readonly_user`, `geometry` in neighbourhood docs), `load/postgres.py` (`load_complaint_monthly`, `latest_runs`, `create_readonly_role`) | 03 | `test_mongo_docs.py` | C (gold Parquet) |
 | E | API (FastAPI) | Pinrui Chen | `api/repository.py` (`MongoRepository`), `api/routes/` (all but `ask.py`) | 04 | `test_api.py` (`test_api_contract.py` must keep passing) | D (or the fake repo in the tests) |
-| F | Evidence | Jinglin Zhu | `analysis.py` | 05 | `test_analysis.py` | C |
+| F | Evidence | Jinglin Zhu | `analysis.py` | 05 | `test_analysis.py` (remove `@skip_until_f`) | C |
 | G | LLM agent chat (FR7) | Minqi Peng | `api/routes/ask.py` (`POST /api/ask`) and a new agent module whose tools are the `Repository` methods | 04 (FR7 cell) | none yet (write some, with known-answer questions) | E's `Repository` |
 | H | Web page | Pinrui Chen, Jinglin Zhu | `web/src/App.jsx` and `components/`. Suggested split: Pinrui `Filters`, `RankTable`, `NeighbourhoodMap`, `StatusBadge`, `App.jsx`; Jinglin `ComplaintChart`, `ListingCards`, `ListingDetail`, `AskPanel` | none | none (CI builds it) | E's routes, or `/api/docs` + the fake repo |
 
