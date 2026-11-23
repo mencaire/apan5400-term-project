@@ -37,41 +37,83 @@ def _run(cmd: list[str]) -> subprocess.CompletedProcess[str] | None:
         return None
 
 
+# Tool versions everyone must use. Python and Node come from the files that pin them
+# (uv and npm read the same files); Java and uv are installed by hand, so they live here.
+JAVA_MAJOR = 17  # Spark 4.0 also runs on 21, but the team standard (and CI) is 17
+UV_MIN = (0, 13)  # same as [tool.uv] required-version in pyproject.toml
+SETUP_HINT = "see docs/setup.md step 1"
+
+
+def pinned_python() -> tuple[int, int]:
+    """(3, 12) from .python-version."""
+    major, minor = (PROJECT_ROOT / ".python-version").read_text().strip().split(".")[:2]
+    return int(major), int(minor)
+
+
+def pinned_node_major() -> int:
+    """22 from web/.nvmrc."""
+    return int((PROJECT_ROOT / "web" / ".nvmrc").read_text().strip().lstrip("v").split(".")[0])
+
+
+def parse_version(text: str) -> tuple[int, ...]:
+    """First dotted version number in a tool's output: 'v22.23.5' -> (22, 23, 5),
+    'openjdk version "17.0.21" ...' -> (17, 0, 21), 'uv 0.13.7 (...)' -> (0, 13, 7)."""
+    match = re.search(r"(\d+)(?:\.(\d+))?(?:\.(\d+))?", text)
+    if not match:
+        return ()
+    return tuple(int(part) for part in match.groups() if part is not None)
+
+
 def check_python() -> Check:
+    want = pinned_python()
+    name = f"Python {want[0]}.{want[1]}"
     version = ".".join(map(str, sys.version_info[:3]))
-    ok = (3, 11) <= sys.version_info[:2] <= (3, 12)
-    return Check(
-        "Python 3.11-3.12",
-        "OK" if ok else "FAIL",
-        version if ok else f"{version}; run `make setup` (uses .python-version)",
-    )
+    if sys.version_info[:2] == want:
+        return Check(name, "OK", version)
+    return Check(name, "FAIL", f"{version}; run `make setup` (uv installs the pinned Python)")
+
+
+def check_uv() -> Check:
+    name = f"uv {UV_MIN[0]}.{UV_MIN[1]}+"
+    result = _run(["uv", "--version"])
+    if result is None or result.returncode != 0:
+        return Check(name, "FAIL", f"not found; {SETUP_HINT}")
+    version = parse_version(result.stdout)
+    shown = ".".join(map(str, version))
+    if version[:2] < UV_MIN:
+        return Check(name, "FAIL", f"found {shown}; run `uv self update` or `brew upgrade uv`")
+    return Check(name, "OK", shown)
 
 
 def check_java() -> Check:
+    name = f"Java {JAVA_MAJOR} (Spark)"
     result = _run(["java", "-version"])
     if result is None or result.returncode != 0:
-        return Check("Java 17+ (Spark)", "FAIL", "not found; see docs/setup.md step 1")
-    match = re.search(r'version "(\d+)', result.stderr + result.stdout)
-    major = int(match.group(1)) if match else 0
-    if major < 17:
-        return Check("Java 17+ (Spark)", "FAIL", f"found Java {major}; install 17 or 21")
-    return Check("Java 17+ (Spark)", "OK", f"Java {major}")
+        return Check(name, "FAIL", f"not found; {SETUP_HINT}")
+    version = parse_version(result.stderr + result.stdout)
+    major = version[0] if version else 0
+    if major == JAVA_MAJOR:
+        return Check(name, "OK", ".".join(map(str, version)))
+    if major > JAVA_MAJOR:
+        return Check(name, "WARN", f"found Java {major}; Spark runs, but install {JAVA_MAJOR}")
+    return Check(name, "FAIL", f"found Java {major}; install {JAVA_MAJOR} ({SETUP_HINT})")
 
 
 def check_node() -> Check:
+    want = pinned_node_major()
+    name = f"Node.js {want} (web/)"
     result = _run(["node", "--version"])
     if result is None or result.returncode != 0:
-        return Check("Node.js 20.19+ (web/)", "FAIL", "not found; see docs/setup.md step 1")
-    version = result.stdout.strip().lstrip("v")
-    major, minor = (int(x) for x in version.split(".")[:2])
-    if (major, minor) < (20, 19):
-        return Check("Node.js 20.19+ (web/)", "FAIL", f"found {version}; install Node 22 LTS")
-    built = (PROJECT_ROOT / "web" / "node_modules").exists()
-    return Check(
-        "Node.js 20.19+ (web/)",
-        "OK" if built else "WARN",
-        version + ("" if built else "; run `make setup` (installs web/node_modules)"),
-    )
+        return Check(name, "FAIL", f"not found; {SETUP_HINT}")
+    version = parse_version(result.stdout)
+    shown = ".".join(map(str, version))
+    if version[0] != want:
+        return Check(
+            name, "FAIL", f"found {shown}; npm refuses it, install Node {want} ({SETUP_HINT})"
+        )
+    if not (PROJECT_ROOT / "web" / "node_modules").exists():
+        return Check(name, "WARN", f"{shown}; run `make setup` (installs web/node_modules)")
+    return Check(name, "OK", shown)
 
 
 def check_env_file() -> Check:
@@ -161,8 +203,8 @@ def check_311_data() -> Check:
 
 
 CHECKS: list[Callable[[], Check]] = [
-    check_python, check_java, check_node, check_env_file, check_docker, check_mongo, check_postgres,
-    check_airbnb_data, check_311_data,
+    check_python, check_uv, check_java, check_node, check_env_file,
+    check_docker, check_mongo, check_postgres, check_airbnb_data, check_311_data,
 ]  # fmt: skip
 
 

@@ -12,9 +12,9 @@ minutes, plus time to copy the data.
 | WSL 2 (Windows only) | Spark and `make` work properly only in a Linux shell | n/a | `wsl --install` in an admin PowerShell, reboot, then do **every step below inside Ubuntu** |
 | Git + make | clone the repo, run project commands | `xcode-select --install` | `sudo apt update && sudo apt install -y git make` |
 | [Docker Desktop](https://www.docker.com/products/docker-desktop/) | runs MongoDB and PostgreSQL | install, open once | install, turn on Settings → Resources → WSL integration → Ubuntu |
-| [uv](https://docs.astral.sh/uv/) | installs Python 3.12 and the locked packages | `brew install uv` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
+| [uv](https://docs.astral.sh/uv/) 0.13 or newer | installs Python 3.12 and the locked packages | `brew install uv` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
 | Java 17 | needed by Spark (notebook 02) | `brew install openjdk@17`, then `sudo ln -sfn $(brew --prefix)/opt/openjdk@17/libexec/openjdk.jdk /Library/Java/JavaVirtualMachines/openjdk-17.jdk` | `sudo apt install -y openjdk-17-jre-headless` |
-| Node.js 22 LTS (20.19 or newer) | builds the web page in `web/` | `brew install node@22` | `curl -fsSL https://deb.nodesource.com/setup_22.x \| sudo -E bash -`, then `sudo apt install -y nodejs` |
+| Node.js 22 (exactly; npm refuses other versions) | builds the web page in `web/` | `brew install node@22`, then `echo 'export PATH="$(brew --prefix node@22)/bin:$PATH"' >> ~/.zshrc` and open a new terminal (`node --version` must print v22) | `curl -fsSL https://deb.nodesource.com/setup_22.x \| sudo -E bash -`, then `sudo apt install -y nodejs` |
 
 **Not needed:** Python, MongoDB, PostgreSQL, pip installs, or global npm packages. uv,
 Docker and `npm ci` (run by `make setup`) handle them.
@@ -114,7 +114,8 @@ host `localhost`, port `5433`, and the user, password, and database from `.env`.
 | `password authentication failed` | `.env` changed after the first start: `make reset-db` |
 | Spark `OutOfMemoryError` | Set `SPARK_DRIVER_MEMORY=4g` in `.env` on 8 GB laptops |
 | Notebook can't import `nycstay` | Choose the kernel "Python (nycstay)" |
-| `npm: command not found` / doctor says Node FAIL | Install Node.js 22 (step 1), open a new terminal, `make setup` |
+| `npm: command not found` / doctor says Node FAIL / `EBADENGINE` | Install Node.js 22 (step 1), open a new terminal, check `node --version` prints v22, then `make setup` |
+| doctor says Java WARN (found 21) | Spark still runs, but install Java 17 (step 1) so we all match |
 | Page at :8000 says "not built yet" | `make web-build` (or use `make web-dev` on :5173) |
 | `make web-dev` shows API errors | `make serve` must be running in another terminal |
 | Port 8000 already in use | Set `API_PORT=8001` in `.env` (and `API_URL=http://localhost:8001 npm run dev` for the page) |
@@ -125,7 +126,10 @@ host `localhost`, port `5433`, and the user, password, and database from `.env`.
 |---|---|
 | Python 3.12 | `.python-version` (uv installs it) |
 | Python packages | `uv.lock` (`make setup` runs `uv sync`) |
+| uv | `required-version` in `pyproject.toml` (older uv stops with an error) |
+| Node.js 22 | `web/.nvmrc` + `engine-strict` in `web/.npmrc` (npm refuses other versions) |
 | Web packages | `web/package-lock.json` (`make setup` runs `npm ci`) |
+| Java 17 | checked by `make doctor` (and used by CI) |
 | The demo app | `docker/api.Dockerfile` (`make app` builds it the same way everywhere) |
 | MongoDB 7.0.14, PostgreSQL 16.4 | exact image tags in `docker-compose.yml` |
 | Database schema | `sql/001_metadata_schema.sql`, applied automatically |

@@ -70,21 +70,51 @@ Design rationale and the alternatives we compared are in [docs/architecture.md](
 └── uv.lock                  exact package versions for everyone
 ```
 
-## Environment requirements
+## Setup
 
-**Apps to install once** (exact commands per OS: **[docs/setup.md](docs/setup.md)**, step 1).
-On Windows, install and run everything inside WSL 2 (Ubuntu).
+Everything runs on your own laptop. Every version is pinned, so all four of us get the
+same environment, and `make doctor` checks yours.
 
-| App | Version | Needed for | macOS |
-|---|---|---|---|
-| Git + make | any | cloning, `make` commands | `xcode-select --install` |
-| [Docker Desktop](https://www.docker.com/products/docker-desktop/) | 4.x (engine 24+) | MongoDB, PostgreSQL, the demo app container | installer |
-| [uv](https://docs.astral.sh/uv/) | 0.13+ | Python 3.12 and every Python package | `brew install uv` |
-| Java (JDK/JRE) | 17 | Spark in notebook 02 (not needed for the web app) | `brew install openjdk@17` + the link command in docs/setup.md |
-| [Node.js](https://nodejs.org/) | 22 LTS (20.19 or newer) | building and running the page in `web/` | `brew install node@22` |
+**1. Install these apps once.** On Windows, install and run everything inside WSL 2
+(Ubuntu). Commands for every OS: [docs/setup.md](docs/setup.md), step 1.
 
-Don't install Python, MongoDB, PostgreSQL or any package by hand: `make setup` and
-`make up` do it, at the versions everyone else has. `make doctor` checks all of the above.
+| App | Version | macOS |
+|---|---|---|
+| Git + make | any | `xcode-select --install` |
+| [Docker Desktop](https://www.docker.com/products/docker-desktop/) | current | installer, then open it |
+| [uv](https://docs.astral.sh/uv/) | 0.13 or newer | `brew install uv` |
+| Java | **17** | `brew install openjdk@17`, plus the link command in docs/setup.md |
+| [Node.js](https://nodejs.org/) | **22** | `brew install node@22`, plus the PATH line in docs/setup.md |
+
+Don't install Python, MongoDB, PostgreSQL or any package yourself; the next step does it.
+
+**2. Clone and build.**
+
+```bash
+git clone git@github.com:mencaire/apan5400-term-project.git
+cd apan5400-term-project
+make setup      # Python 3.12 + packages, web packages, Jupyter kernel, commit hooks, .env
+make up         # MongoDB (port 27018) + PostgreSQL (port 5433) in Docker
+make doctor     # every line must say OK (MongoDB says WARN "empty" until notebook 03)
+```
+
+**3. Get the data** ([below](#get-the-data)), then `make lab` and run the notebooks 01 → 05
+with the kernel "Python (nycstay)". While the code is a skeleton, each notebook stops at
+its first `TODO`.
+
+**4. Stay in sync.** After every `git pull`, run `make setup`. If `make doctor` shows a
+FAIL, fix that line before anything else.
+
+**What keeps us identical:** `.python-version` and `uv.lock` (Python), `web/.nvmrc` and
+`web/package-lock.json` (Node and web packages; npm refuses any Node but 22), pinned image
+tags in `docker-compose.yml` (databases), and `.env.example` (settings; your `.env` only
+adds your own passwords and token). CI rebuilds from these files on every pull request.
+
+**Ports:** PostgreSQL 5433, MongoDB 27018, API + page 8000, page dev server 5173. Change
+them in `.env` if one is taken.
+
+<details>
+<summary>Packages we use</summary>
 
 **Python packages** (`pyproject.toml`, pinned in `uv.lock`; installed by `make setup` = `uv sync --extra dev`):
 
@@ -112,23 +142,7 @@ Don't install Python, MongoDB, PostgreSQL or any package by hand: `make setup` a
 Add packages only with `uv add <name>` (Python) or `cd web && npm install <name>` (web),
 and commit the lock file with it. Never `pip install` or `npm install -g`.
 
-**Ports:** PostgreSQL 5433, MongoDB 27018, API + page 8000, page dev server 5173
-(change them in `.env` if taken).
-
-## Setup
-
-```bash
-git clone git@github.com:mencaire/apan5400-term-project.git
-cd apan5400-term-project
-make setup      # Python env from uv.lock, web/node_modules, Jupyter kernel, hooks, .env
-make up         # MongoDB (port 27018) + PostgreSQL (port 5433) in Docker
-make doctor     # every line should say OK
-```
-
-Then [get the data](#get-the-data) (below), run `make lab`, and run the notebooks
-01 → 04 in order (choose the kernel "Python (nycstay)"); 05 is optional analysis.
-While the code is a skeleton, the notebooks stop at their first `TODO` and the page
-shows only its layout.
+</details>
 
 ## Run the web app
 
