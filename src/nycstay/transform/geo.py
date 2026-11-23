@@ -26,11 +26,13 @@ class NeighbourhoodIndex:
     boroughs: np.ndarray
 
 
+# TODO(Minqi Peng, package B): implement build_index; see the docstring.
 def build_index(geojson: dict) -> NeighbourhoodIndex:
     """Index a FeatureCollection with 'neighbourhood' / 'neighbourhood_group' properties."""
     raise NotImplementedError
 
 
+# TODO(Minqi Peng, package B): implement lookup; see the docstring.
 def lookup(
     index: NeighbourhoodIndex, lons: np.ndarray, lats: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray]:
@@ -38,6 +40,7 @@ def lookup(
     raise NotImplementedError
 
 
+# TODO(Minqi Peng, package B): implement assign_neighbourhood; see the docstring.
 def assign_neighbourhood(
     df: DataFrame, geojson_path: Path, lon_col: str = "longitude", lat_col: str = "latitude"
 ) -> DataFrame:

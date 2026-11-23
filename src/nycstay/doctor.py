@@ -58,6 +58,22 @@ def check_java() -> Check:
     return Check("Java 17+ (Spark)", "OK", f"Java {major}")
 
 
+def check_node() -> Check:
+    result = _run(["node", "--version"])
+    if result is None or result.returncode != 0:
+        return Check("Node.js 20.19+ (web/)", "FAIL", "not found; see docs/setup.md step 1")
+    version = result.stdout.strip().lstrip("v")
+    major, minor = (int(x) for x in version.split(".")[:2])
+    if (major, minor) < (20, 19):
+        return Check("Node.js 20.19+ (web/)", "FAIL", f"found {version}; install Node 22 LTS")
+    built = (PROJECT_ROOT / "web" / "node_modules").exists()
+    return Check(
+        "Node.js 20.19+ (web/)",
+        "OK" if built else "WARN",
+        version + ("" if built else "; run `make setup` (installs web/node_modules)"),
+    )
+
+
 def check_env_file() -> Check:
     if (PROJECT_ROOT / ".env").exists():
         return Check(".env file", "OK", "present")
@@ -145,7 +161,7 @@ def check_311_data() -> Check:
 
 
 CHECKS: list[Callable[[], Check]] = [
-    check_python, check_java, check_env_file, check_docker, check_mongo, check_postgres,
+    check_python, check_java, check_node, check_env_file, check_docker, check_mongo, check_postgres,
     check_airbnb_data, check_311_data,
 ]  # fmt: skip
 

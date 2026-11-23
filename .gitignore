@@ -17,6 +17,10 @@ __pycache__/
 build/
 dist/
 
+# Node (web/)
+node_modules/
+web/dist/
+
 # Jupyter and Spark
 .ipynb_checkpoints/
 spark-warehouse/
@@ -27,3 +31,6 @@ derby.log
 .DS_Store
 .idea/
 .vscode/
+
+# Submission build output (make submission)
+submission/

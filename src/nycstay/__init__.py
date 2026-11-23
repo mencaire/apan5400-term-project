@@ -7,7 +7,7 @@ Package layout follows the pipeline stages (see docs/architecture.md):
     transform   Spark jobs: raw -> curated (silver) -> gold
     quality     data quality checks shared by every stage
     load        write gold data to MongoDB and run metadata to PostgreSQL
-    api         Flask REST API and web UI
+    api         FastAPI REST API (serves the built web/ page too)
 
 The notebooks in notebooks/ run these stages in order and explain each step.
 """

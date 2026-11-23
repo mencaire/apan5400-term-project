@@ -1,13 +1,16 @@
-"""Run the app with `python -m nycstay.api` (or `make serve`)."""
+"""Run the API (and the built web page) with `python -m nycstay.api` or `make serve`."""
 
-from nycstay.api.app import create_app
+import uvicorn
+
+from nycstay.api.main import create_app
 from nycstay.api.repository import MongoRepository, postgres_status
+from nycstay.config import API_HOST, API_PORT
 from nycstay.load.mongo import get_db
 
 
-def main(port: int = 5000) -> None:
+def main() -> None:
     app = create_app(MongoRepository(get_db()), status=postgres_status)
-    app.run(host="127.0.0.1", port=port, debug=False, use_reloader=False)
+    uvicorn.run(app, host=API_HOST, port=API_PORT)
 
 
 if __name__ == "__main__":

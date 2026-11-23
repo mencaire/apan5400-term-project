@@ -14,8 +14,10 @@ minutes, plus time to copy the data.
 | [Docker Desktop](https://www.docker.com/products/docker-desktop/) | runs MongoDB and PostgreSQL | install, open once | install, turn on Settings → Resources → WSL integration → Ubuntu |
 | [uv](https://docs.astral.sh/uv/) | installs Python 3.12 and the locked packages | `brew install uv` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
 | Java 17 | needed by Spark (notebook 02) | `brew install openjdk@17`, then `sudo ln -sfn $(brew --prefix)/opt/openjdk@17/libexec/openjdk.jdk /Library/Java/JavaVirtualMachines/openjdk-17.jdk` | `sudo apt install -y openjdk-17-jre-headless` |
+| Node.js 22 LTS (20.19 or newer) | builds the web page in `web/` | `brew install node@22` | `curl -fsSL https://deb.nodesource.com/setup_22.x \| sudo -E bash -`, then `sudo apt install -y nodejs` |
 
-**Not needed:** Python, MongoDB, PostgreSQL, or pip installs. uv and Docker handle them.
+**Not needed:** Python, MongoDB, PostgreSQL, pip installs, or global npm packages. uv,
+Docker and `npm ci` (run by `make setup`) handle them.
 
 ## 2. Get access to the repo
 
@@ -35,7 +37,7 @@ minutes, plus time to copy the data.
 ```bash
 git clone git@github.com:mencaire/apan5400-term-project.git
 cd apan5400-term-project
-make setup     # .venv from uv.lock, Jupyter kernel "Python (nycstay)", commit hooks, .env
+make setup     # .venv from uv.lock, web/node_modules, kernel "Python (nycstay)", hooks, .env
 make up        # MongoDB + PostgreSQL in Docker (first run downloads ~1.6 GB of images)
 make doctor    # checks everything; each failed line says how to fix it
 ```
@@ -71,10 +73,13 @@ That path needs neither Java nor the 16 GB file.
 
 | Command | What it does |
 |---|---|
-| `git pull`, then `make setup` | get teammates' changes (re-syncs packages if `uv.lock` changed) |
+| `git pull`, then `make setup` | get teammates' changes (re-syncs packages if `uv.lock` or `web/package-lock.json` changed) |
 | `make up` / `make down` | start / stop the databases (data is kept) |
 | `make lab` | JupyterLab; run notebooks 01 → 04 with kernel "Python (nycstay)" |
-| `make serve` | web app at http://localhost:5000 |
+| `make serve` | API + built page at http://localhost:8000 (API docs at `/api/docs`) |
+| `make web-dev` | the page with live reload at http://localhost:5173 (needs `make serve`) |
+| `make web-build` | build the page into `web/dist` so `make serve` shows it |
+| `make app` | the whole demo in Docker at http://localhost:8000 |
 | `make test`, `make lint` | run before every push |
 | `make mongo-shell`, `make psql` | database shells inside the containers |
 | `make reset-db` | wipe both databases, then re-run notebook 03 |
@@ -85,10 +90,12 @@ host `localhost`, port `5433`, and the user, password, and database from `.env`.
 
 ## 6. Team rules
 
-1. Work on a branch (`git switch -c feature/<topic>`), push it, open a pull request into
-   `main`, and get one review.
-2. Add packages only with `uv add <name>` (dev tools: `uv add --optional dev <name>`), and
-   commit `pyproject.toml` and `uv.lock` together. Never `pip install` into `.venv`.
+1. Work on a branch (`git switch -c <first-name>/<topic>`), push it, open a pull request
+   into `main`, and get one review. CI (lint, tests, web build) must pass before merging.
+2. Add Python packages only with `uv add <name>` (dev tools: `uv add --optional dev
+   <name>`), and commit `pyproject.toml` and `uv.lock` together. Never `pip install` into
+   `.venv`. Web packages: `cd web && npm install <name>`, and commit `web/package.json`
+   and `web/package-lock.json` together.
 3. Never commit `data/` or `.env` (`.gitignore` already blocks them). Commit hooks strip
    notebook outputs, format code with ruff, and reject files over 5 MB. If a hook changes
    a file, the commit stops: run `git add .` and commit again.
@@ -107,6 +114,10 @@ host `localhost`, port `5433`, and the user, password, and database from `.env`.
 | `password authentication failed` | `.env` changed after the first start: `make reset-db` |
 | Spark `OutOfMemoryError` | Set `SPARK_DRIVER_MEMORY=4g` in `.env` on 8 GB laptops |
 | Notebook can't import `nycstay` | Choose the kernel "Python (nycstay)" |
+| `npm: command not found` / doctor says Node FAIL | Install Node.js 22 (step 1), open a new terminal, `make setup` |
+| Page at :8000 says "not built yet" | `make web-build` (or use `make web-dev` on :5173) |
+| `make web-dev` shows API errors | `make serve` must be running in another terminal |
+| Port 8000 already in use | Set `API_PORT=8001` in `.env` (and `API_URL=http://localhost:8001 npm run dev` for the page) |
 
 ## Why the setup is identical for everyone
 
@@ -114,6 +125,8 @@ host `localhost`, port `5433`, and the user, password, and database from `.env`.
 |---|---|
 | Python 3.12 | `.python-version` (uv installs it) |
 | Python packages | `uv.lock` (`make setup` runs `uv sync`) |
+| Web packages | `web/package-lock.json` (`make setup` runs `npm ci`) |
+| The demo app | `docker/api.Dockerfile` (`make app` builds it the same way everywhere) |
 | MongoDB 7.0.14, PostgreSQL 16.4 | exact image tags in `docker-compose.yml` |
 | Database schema | `sql/001_metadata_schema.sql`, applied automatically |
 | Ports and passwords | `.env.example` → your private `.env`. Ports are 5433 / 27018 so they never clash with a database already installed on your laptop. The default password `change-me` only protects your local containers. |

@@ -5,10 +5,12 @@ Inside Airbnb listings (price, availability, reviews) with NYC 311 complaints (n
 sanitation, heat, rodents). APAN 5400 term project, Group: Minqi Peng, Jinglin Zhu,
 Haosheng Cao, Pinrui Chen.
 
-> **Status (Nov 9): skeleton.** The architecture, interfaces and setup are in place; the
-> pipeline, loaders, API and web page are stubs to be built after the job split. See
+> **Status (Nov 23): skeleton, v2 layout.** The architecture, interfaces and setup are in
+> place; the pipeline, loaders, API routes and web page are stubs to be built by their
+> owners. Since Nov 23 the API is FastAPI and the page is a separate React app in `web/`
+> ([why](docs/architecture-v2-proposal.md)). See
 > [docs/architecture.md §10](docs/architecture.md#10-implementation-map-skeleton-for-the-job-split)
-> for the work packages, files, notebooks and tests.
+> for the work packages, owners, files, notebooks and tests.
 
 ## How the pipeline fits together
 
@@ -26,7 +28,7 @@ Haosheng Cao, Pinrui Chen.
   03_load_databases   MongoDB          main store: neighbourhoods, listings
                       PostgreSQL       run log, quality checks, monthly counts
                            ▼
-  04_api_demo         Flask API + web page (make serve)
+  04_api_demo         FastAPI (/api/*, docs at /api/docs)  ◄──  web/ page (React, MapLibre)
 ```
 
 Design rationale and the alternatives we compared are in [docs/architecture.md](docs/architecture.md).
@@ -38,7 +40,7 @@ Design rationale and the alternatives we compared are in [docs/architecture.md](
 │   ├── 01_extract             sources -> data/raw + checks
 │   ├── 02_transform_spark     raw -> curated -> gold (PySpark)
 │   ├── 03_load_databases      gold -> MongoDB + PostgreSQL
-│   ├── 04_api_demo            Flask API + web page demo
+│   ├── 04_api_demo            calls every API route, as the web page does
 │   └── 05_evidence            checks on the gold layer: livability measure, price vs quiet
 ├── src/nycstay/             tested code the notebooks call
 │   ├── config.py              paths, window, connection settings
@@ -48,40 +50,99 @@ Design rationale and the alternatives we compared are in [docs/architecture.md](
 │   ├── transform/             Spark: cleaning, geo join, scores
 │   ├── quality.py             data quality checks (all stages)
 │   ├── load/                  MongoDB loader, PostgreSQL run log
-│   ├── api/                   Flask app, repository, HTML page
+│   ├── api/                   FastAPI app: routes/, schemas.py (the contract), repository
 │   └── doctor.py              make doctor: checks your machine
+├── web/                     the web page: Vite + React + MapLibre (JavaScript)
+│   ├── src/api.js             the only file that calls the API
+│   └── src/components/        filters, ranking, map, charts, listings, agent panel
 ├── sql/                     PostgreSQL schema
 ├── tests/                   pytest (Spark tests need Java)
+├── docker/                  api.Dockerfile: the demo app image (page + API)
+├── scripts/                 make_submission.sh (notebooks + repo .zip)
+├── .github/workflows/       CI: lint, tests, web build on every pull request
 ├── data/                    not in git; see data/README.md
 ├── docs/                    architecture.md, setup.md, course docs
 ├── proposal/                proposal deck and write-up
 ├── CLAUDE.md                project rules for AI coding assistants
-├── docker-compose.yml       MongoDB 7.0 + PostgreSQL 16, pinned
+├── docker-compose.yml       MongoDB 7.0 + PostgreSQL 16, pinned; demo app (profile "app")
 ├── Makefile                 setup, up, doctor, test, serve, ...
 ├── pyproject.toml           dependencies and tool settings
 └── uv.lock                  exact package versions for everyone
 ```
 
-## Setup
+## Environment requirements
 
-**Install once:** Git, [Docker Desktop](https://www.docker.com/products/docker-desktop/),
-[uv](https://docs.astral.sh/uv/), and Java 17 (for Spark). You do not install Python,
-MongoDB, or PostgreSQL yourself: uv installs Python 3.12 and Docker runs both databases.
-On Windows, do everything inside WSL 2. Exact install commands for each OS are in
-**[docs/setup.md](docs/setup.md)**.
+**Apps to install once** (exact commands per OS: **[docs/setup.md](docs/setup.md)**, step 1).
+On Windows, install and run everything inside WSL 2 (Ubuntu).
+
+| App | Version | Needed for | macOS |
+|---|---|---|---|
+| Git + make | any | cloning, `make` commands | `xcode-select --install` |
+| [Docker Desktop](https://www.docker.com/products/docker-desktop/) | 4.x (engine 24+) | MongoDB, PostgreSQL, the demo app container | installer |
+| [uv](https://docs.astral.sh/uv/) | 0.13+ | Python 3.12 and every Python package | `brew install uv` |
+| Java (JDK/JRE) | 17 | Spark in notebook 02 (not needed for the web app) | `brew install openjdk@17` + the link command in docs/setup.md |
+| [Node.js](https://nodejs.org/) | 22 LTS (20.19 or newer) | building and running the page in `web/` | `brew install node@22` |
+
+Don't install Python, MongoDB, PostgreSQL or any package by hand: `make setup` and
+`make up` do it, at the versions everyone else has. `make doctor` checks all of the above.
+
+**Python packages** (`pyproject.toml`, pinned in `uv.lock`; installed by `make setup` = `uv sync --extra dev`):
+
+| Package | Used for |
+|---|---|
+| `pyspark` 4.0 | the big data transforms (notebook 02) |
+| `pandas`, `pyarrow` | reading gold Parquet, loading, evidence |
+| `shapely` | point-in-polygon join of 311 points to neighborhoods, land areas |
+| `requests` | downloads and the NYC Open Data API |
+| `pymongo`, `psycopg[binary]` | MongoDB and PostgreSQL drivers |
+| `fastapi`, `uvicorn[standard]` | the REST API and its server (new Nov 23, replaces Flask) |
+| `python-dotenv` | reading `.env` |
+| `matplotlib` | charts in notebook 05 |
+| dev: `jupyterlab`, `ipykernel`, `nbconvert`, `nbformat`, `nbstripout`, `pytest`, `httpx`, `ruff`, `pre-commit` | notebooks, tests (`httpx` runs FastAPI's test client), lint, commit hooks |
+
+**Web packages** (`web/package.json`, pinned in `web/package-lock.json`; installed by `make setup` = `npm ci`):
+
+| Package | Used for |
+|---|---|
+| `react`, `react-dom` 19 | the page's components |
+| `maplibre-gl`, `react-map-gl` | the neighborhood map (no API key needed) |
+| `recharts` | the monthly complaint chart |
+| dev: `vite`, `@vitejs/plugin-react` | dev server with live reload, production build |
+
+Add packages only with `uv add <name>` (Python) or `cd web && npm install <name>` (web),
+and commit the lock file with it. Never `pip install` or `npm install -g`.
+
+**Ports:** PostgreSQL 5433, MongoDB 27018, API + page 8000, page dev server 5173
+(change them in `.env` if taken).
+
+## Setup
 
 ```bash
 git clone git@github.com:mencaire/apan5400-term-project.git
 cd apan5400-term-project
-make setup      # Python env from uv.lock, Jupyter kernel, commit hooks, .env
+make setup      # Python env from uv.lock, web/node_modules, Jupyter kernel, hooks, .env
 make up         # MongoDB (port 27018) + PostgreSQL (port 5433) in Docker
 make doctor     # every line should say OK
 ```
 
 Then [get the data](#get-the-data) (below), run `make lab`, and run the notebooks
 01 → 04 in order (choose the kernel "Python (nycstay)"); 05 is optional analysis.
-`make serve` starts the web app at http://localhost:5000. While the code is a skeleton,
-the notebooks stop at their first `TODO` and the page shows only its layout.
+While the code is a skeleton, the notebooks stop at their first `TODO` and the page
+shows only its layout.
+
+## Run the web app
+
+| Command | What it does |
+|---|---|
+| `make serve` | FastAPI on http://localhost:8000: API under `/api`, docs at http://localhost:8000/api/docs, and the built page at `/` |
+| `make web-dev` | the page with live reload on http://localhost:5173 (run `make serve` too; `/api` calls are forwarded to it) |
+| `make web-build` | builds the page into `web/dist`, which `make serve` then serves at `/` |
+| `make app` | the whole demo in Docker (databases + page + API) on http://localhost:8000 |
+
+Working on the page: `make serve` in one terminal, `make web-dev` in another, then edit
+files in `web/src/`. Components call the API only through `web/src/api.js`; the response
+fields are listed at `/api/docs`. The page only displays data: ranking, scoring and
+filtering stay in Python and MongoDB, which is the graded part.
 
 ## Get the data
 
@@ -141,10 +202,77 @@ After `make doctor` says OK, you can delete the two `.zip` files to free 3 GB.
 
 | Area | Owner | Main files |
 | --- | --- | --- |
-| Extract + Spark ETL | TBD | `01_extract`, `02_transform_spark`, `src/nycstay/extract`, `transform` |
-| Data stores | TBD | `03_load_databases`, `src/nycstay/load`, `sql/`, `docker-compose.yml` |
-| API + web UI | TBD | `04_api_demo`, `src/nycstay/api` |
-| Architecture, governance, slides | TBD | `docs/`, `quality.py`, README |
+| Extract | Minqi Peng | `01_extract`, `src/nycstay/extract` |
+| Spark ETL + scores | Minqi Peng | `02_transform_spark`, `src/nycstay/transform`, `areas.py` |
+| Data stores | Haosheng Cao | `03_load_databases`, `src/nycstay/load`, `sql/`, `docker-compose.yml` |
+| API | Pinrui Chen | `04_api_demo`, `src/nycstay/api` |
+| Web page | Pinrui Chen, Jinglin Zhu | `web/` |
+| Evidence | Jinglin Zhu | `05_evidence`, `analysis.py` |
+| LLM agent | Minqi Peng | `src/nycstay/api/routes/ask.py`, agent module |
+| Architecture, CI, Docker, submission | Minqi Peng | `docs/`, `docker/`, `.github/`, `scripts/` |
+
+Full work packages: [docs/architecture.md §10](docs/architecture.md#10-implementation-map-skeleton-for-the-job-split).
+
+## What each person implements
+
+Every function, route and component you own is marked in the code with a comment like
+`# TODO(Your Name, package X)` (or `// TODO(...)` in `web/`) right above it; its docstring
+says what it must do. Find yours with `git grep -n "TODO(Your Name"`. The tests are the spec:
+when a module is done, delete the `pytestmark = pytest.mark.skip(...)` line at the top of
+its test file and make the tests pass. Notebook `# TODO(...)` cells say which functions to
+call. Delete each TODO comment when the work under it is done.
+
+### Jinglin Zhu: packages F (evidence), H (web page, with Pinrui)
+
+| File | To implement |
+|---|---|
+| `src/nycstay/analysis.py` | `livability_table`, `rank_correlation`, `price_vs_livability` |
+| `web/src/components/ComplaintChart.jsx` | monthly complaint chart (FR2, recharts) |
+| `web/src/components/ListingCards.jsx` | listings that fit the filters (FR3) |
+| `web/src/components/ListingDetail.jsx` | one listing with amenities and reviews (FR4) |
+| `web/src/components/AskPanel.jsx` | the agent chat panel (FR7) |
+| `notebooks/05_evidence.ipynb` | every `TODO` cell |
+| Tests | un-skip `tests/test_analysis.py` (with Minqi's `areas` test) |
+
+### Minqi Peng: packages A (extract), B + C (Spark), G (agent), shared architecture
+
+| File | To implement |
+|---|---|
+| `src/nycstay/extract/airbnb.py` | `download_snapshot`, `inventory` |
+| `src/nycstay/extract/nyc311.py` | `find_export_file`, `read_header`, `count_rows_api`, `fetch_window` |
+| `src/nycstay/transform/airbnb.py` | `parse_price`, `clean_listings`, `availability`, `recent_reviews` |
+| `src/nycstay/transform/nyc311.py` | `classify_complaint`, `complaint_group_col`, `read_export`, `clean_requests` |
+| `src/nycstay/transform/geo.py` | `build_index`, `lookup`, `assign_neighbourhood` |
+| `src/nycstay/transform/scores.py` | `complaints_monthly`, `neighbourhood_stats`, `add_scores` |
+| `src/nycstay/areas.py` | `neighbourhood_areas` |
+| `src/nycstay/api/routes/ask.py` | `ask` (`POST /api/ask`) + a new agent module whose tools are the `Repository` methods |
+| `notebooks/01_extract.ipynb`, `notebooks/02_transform_spark.ipynb`; FR7 cell of `notebooks/04_api_demo.ipynb` | every `TODO` cell |
+| Tests | write tests for `extract` (none yet); un-skip `tests/test_transforms.py`; write known-answer tests for the agent |
+
+### Haosheng Cao: package D (load to MongoDB + PostgreSQL)
+
+| File | To implement |
+|---|---|
+| `src/nycstay/load/mongo.py` | `slugify`, `to_bson_safe`, `neighbourhood_documents` (now with `geometry`), `json_schema`, `create_readonly_user`, `replace_collection` (with the validator) |
+| `src/nycstay/load/postgres.py` | `load_complaint_monthly`, `latest_runs`, `create_readonly_role` |
+| `notebooks/03_load_databases.ipynb` | every `TODO` cell, plus calls to create the read-only users |
+| Tests | un-skip `tests/test_mongo_docs.py` |
+
+### Pinrui Chen: package E (API), H (web page, with Jinglin)
+
+| File | To implement |
+|---|---|
+| `src/nycstay/api/repository.py` (`MongoRepository`) | `rank_neighbourhoods`, `neighbourhood`, `search_listings`, `listing`, `compliance`, `map_features`, `ping` (pass `max_time_ms=QUERY_TIMEOUT_MS` on every query) |
+| `src/nycstay/api/routes/neighbourhoods.py` | `rank_neighbourhoods`, `neighbourhood`, `complaints`, `map_features`, `compliance` |
+| `src/nycstay/api/routes/listings.py` | `search_listings`, `listing` |
+| `src/nycstay/api/routes/pipeline.py`, `routes/health.py` | `pipeline_status`, `health` |
+| `web/src/App.jsx` | load the data into the page state |
+| `web/src/components/Filters.jsx`, `RankTable.jsx`, `NeighbourhoodMap.jsx`, `StatusBadge.jsx` | filters and weights, ranking table (FR1), map, pipeline badge (FR8) |
+| `notebooks/04_api_demo.ipynb` | every `TODO` cell except FR7 |
+| Tests | un-skip `tests/test_api.py` (`tests/test_api_contract.py` already passes and must keep passing) |
+
+The web split between Pinrui and Jinglin is a suggestion; swap components freely, but
+keep one owner per file. `web/src/api.js` (all API calls) and `CreditsFooter.jsx` are done.
 
 ## Git workflow: branch → pull request → main
 
@@ -162,7 +290,8 @@ git pull
 git switch -c minqi/extract-notebook
 ```
 
-**2. Work and commit** (run `make test` and `make lint` before pushing)
+**2. Work and commit** (run `make test` and `make lint` before pushing; for `web/`
+changes, also `make web-build`). CI runs the same checks on every pull request.
 
 ```bash
 git add .
@@ -240,3 +369,54 @@ months.
 - [NYC 311 Service Requests from 2020 to Present](https://data.cityofnewyork.us/Social-Services/311-Service-Requests-from-2020-to-Present/erm2-nwe9/about_data),
   full export downloaded 2026-11-06, NYC Open Data terms of use. Used for the
   [analysis period](#analysis-period) above.
+
+## Final presentation (Dec 4): who makes which slide
+
+The deck has **at most 10 slides** and must cover everything the course lists:
+background and problem, data sources and procurement, design choices and the reasons for
+each technology, data quality, licensing, scalability, conclusion and future
+recommendations, plus a live demo. Every member presents. **Jinglin Zhu** makes the
+introduction, the business case and the conclusion; **everyone else makes and presents
+the slides for their own packages.**
+
+| # | Slide | Owner (makes + presents) | Built from | Course requirement |
+|---|---|---|---|---|
+| 1 | Title and team | Jinglin Zhu | proposal slide 1 | introduction |
+| 2 | Background and business case: the 30+ night renter, the placement teams we serve, the decision the app supports | Jinglin Zhu | proposal slides 2-4 | background and problem definition |
+| 3 | Data sources and procurement: Inside Airbnb + NYC 311 (links, size, format, how we got them, license) | Minqi Peng (A) | `01_extract` | data source specification and procurement |
+| 4 | Architecture and technology choices: data lake diagram; why Spark, MongoDB, PostgreSQL, FastAPI + React | Minqi Peng (architecture) | `docs/architecture.md` | design choices and rationale |
+| 5 | ETL with Spark: cleaning, 311 → neighborhood spatial join, scores per km² | Minqi Peng (B, C) | `02_transform_spark` | design choices (big data) |
+| 6 | Data stores: MongoDB documents and indexes, PostgreSQL run log and metadata | Haosheng Cao (D) | `03_load_databases` | design choices (data stores) |
+| 7 | Data quality, licensing and security: checks per stage, validators, read-only users, PII handling, CC BY 4.0 and NYC Open Data terms | Haosheng Cao (D) | `quality.py`, `dq_check`, `load/` | data quality dimensions, licensing |
+| 8 | The app and live demo: ranking, map, complaint trend, listings; the agent answers a question | Pinrui Chen (E, H), with Jinglin Zhu (H) and Minqi Peng (agent) in the demo | `04_api_demo`, `web/` | demo of an API or interface |
+| 9 | Scalability and cost: the cloud version of each part, rough monthly cost | Pinrui Chen | `docs/architecture.md` §8, proposal's AWS estimate | scalability |
+| 10 | Findings, conclusion and future recommendations | Jinglin Zhu (with the evidence from F) | `05_evidence` | conclusion and future recommendations |
+
+**How we build it**
+
+- Use the course template (`docs/Managing Data Final Project Template.pptx`); Jinglin
+  Zhu keeps the master deck. Each owner sends their slides (with speaker notes) to Jinglin.
+- The demo has a fallback: a short screen recording of the app, in case the live demo fails.
+
+| When | What |
+|---|---|
+| Nov 24-28 | evidence charts (F) and the first gold data, so slides use real numbers |
+| by Mon Dec 1 | every owner's slides in the master deck |
+| Tue Dec 2 | Jinglin's final pass (consistent style, numbers checked against the notebooks) |
+| Wed Dec 3 | full rehearsal with the live demo; record the fallback video |
+| Thu Dec 4, morning | deck submitted (due that morning for every group), then present |
+
+The final deck goes into the Dec 14 submission too (max 10 slides).
+
+## Final submission (Dec 14)
+
+The lecturer asked for **the notebooks plus a .zip of the full repository** (Nov 23), and
+the PowerPoint deck (max 10 slides). Run the notebooks so they show their outputs, commit
+everything, then:
+
+```bash
+make submission   # writes submission/: the 5 .ipynb files + nyc-stay-lens-<commit>.zip
+```
+
+The zip is built with `git archive`, so it holds only committed files (no `data/`, `.env`,
+`.venv/` or `node_modules/`).

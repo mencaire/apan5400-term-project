@@ -19,8 +19,9 @@ dependencies = [
     "python-dotenv>=1.0",
     "pymongo>=4.8",           # main serving store
     "psycopg[binary]>=3.2",   # metadata / reporting store
-    "flask>=3.0",             # REST API + web UI
-    "matplotlib>=3.11.2",
+    "fastapi>=0.115",         # REST API (+ serves the built web page)
+    "uvicorn[standard]>=0.30", # ASGI server that runs the FastAPI app
+    "matplotlib>=3.11.2",     # charts in notebook 05
 ]
 
 [project.optional-dependencies]
@@ -33,6 +34,7 @@ dev = [
     "pytest>=8.2",
     "ruff>=0.6",
     "pre-commit>=3.7",
+    "httpx>=0.27",
 ]
 
 [build-system]
@@ -45,6 +47,10 @@ packages = ["src/nycstay"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
+filterwarnings = [
+    # FastAPI's TestClient still uses httpx; harmless for our tests.
+    "ignore:Using `httpx` with `starlette.testclient` is deprecated",
+]
 markers = [
     "spark: needs a local Spark session (Java 17+); skipped when Java is missing",
 ]
