@@ -261,7 +261,7 @@ call. Delete each TODO comment when the work under it is done.
 | `src/nycstay/areas.py` | `neighbourhood_areas` |
 | `src/nycstay/api/routes/ask.py` | `ask` (`POST /api/ask`) + a new agent module whose tools are the `Repository` methods |
 | `notebooks/01_extract.ipynb`, `notebooks/02_transform_spark.ipynb`; FR7 cell of `notebooks/04_api_demo.ipynb` | every `TODO` cell |
-| Tests | write tests for `extract` (none yet); un-skip `tests/test_transforms.py`; write known-answer tests for the agent |
+| Tests | `tests/test_extract.py` (done); un-skip `tests/test_transforms.py`; write known-answer tests for the agent |
 
 ### Haosheng Cao: package D (load to MongoDB + PostgreSQL)
 

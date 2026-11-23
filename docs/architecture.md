@@ -241,7 +241,7 @@ the top of each file; delete that line when the module is done.
 
 | # | Package | Owner | Files to implement | Notebook | Tests to un-skip | Needs |
 |---|---|---|---|---|---|---|
-| A | Extract | Minqi Peng | `extract/airbnb.py`, `extract/nyc311.py` | 01 | none yet (write some) | the raw data |
+| A | Extract | Minqi Peng | `extract/airbnb.py`, `extract/nyc311.py` | 01 | `test_extract.py` (written) | the raw data |
 | B | Spark cleaning + spatial join | Minqi Peng | `transform/airbnb.py`, `transform/nyc311.py`, `transform/geo.py` | 02 §1–3 | `test_transforms.py` | A |
 | C | Gold scores + land area | Minqi Peng | `transform/scores.py`, `areas.py` | 02 §4 | `test_transforms.py`, `test_analysis.py` (areas) | B |
 | D | Load to MongoDB + PostgreSQL, read-only users, validators | Haosheng Cao | `load/mongo.py` stubs (incl. `json_schema`, `create_readonly_user`, `geometry` in neighbourhood docs), `load/postgres.py` (`load_complaint_monthly`, `latest_runs`, `create_readonly_role`) | 03 | `test_mongo_docs.py` | C (gold Parquet) |
