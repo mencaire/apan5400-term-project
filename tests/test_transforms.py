@@ -256,7 +256,10 @@ def test_clean_requests_keeps_both_window_days(spark):
     result = out.collect()
     assert [r.unique_key for r in result] == ["1", "2"]
     assert [r.complaint_group for r in result] == ["rodents_pests", "heat_hot_water"]
-    assert result[0].closed_at.hour == 13 and result[1].closed_at is None
+    # hour() runs in the Spark session time zone (America/New_York); collect() would
+    # convert to the machine's own zone (UTC on CI), so the hour must come from Spark
+    assert out.where("unique_key = '1'").selectExpr("hour(closed_at) AS h").first().h == 13
+    assert result[1].closed_at is None
     assert result[1].month == date(2026, 9, 1)
 
 
