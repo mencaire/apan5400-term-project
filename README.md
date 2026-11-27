@@ -5,12 +5,13 @@ Inside Airbnb listings (price, availability, reviews) with NYC 311 complaints (n
 sanitation, heat, rodents). APAN 5400 term project, Group: Minqi Peng, Jinglin Zhu,
 Haosheng Cao, Pinrui Chen.
 
-> **Status (Nov 23): skeleton, v2 layout.** The architecture, interfaces and setup are in
-> place; the pipeline, loaders, API routes and web page are stubs to be built by their
-> owners. Since Nov 23 the API is FastAPI and the page is a separate React app in `web/`
-> ([why](docs/architecture-v2-proposal.md)). See
-> [docs/architecture.md §10](docs/architecture.md#10-implementation-map-skeleton-for-the-job-split)
-> for the work packages, owners, files, notebooks and tests.
+> **Status (Nov 27): the data pipeline works end to end.** Packages A–D are merged:
+> notebooks 01 → 03 extract, transform with Spark, and load MongoDB + PostgreSQL from the
+> real data (`make pipeline`, about a minute once the raw data is in place). Still stubs:
+> the API (E), evidence (F), agent (G) and web page (H); see
+> [Progress](#progress). The API is FastAPI and the page is a separate React app in `web/`
+> ([why](docs/architecture-v2-proposal.md)); work packages, files and tests are in
+> [docs/architecture.md §10](docs/architecture.md#10-implementation-map-skeleton-for-the-job-split).
 
 ## How the pipeline fits together
 
@@ -98,12 +99,21 @@ make up         # MongoDB (port 27018) + PostgreSQL (port 5433) in Docker
 make doctor     # every line must say OK (MongoDB says WARN "empty" until notebook 03)
 ```
 
-**3. Get the data** ([below](#get-the-data)), then `make lab` and run the notebooks 01 → 05
-with the kernel "Python (nycstay)". While the code is a skeleton, each notebook stops at
-its first `TODO`.
+**3. Get the data** ([below](#get-the-data)), then build the gold tables and the databases:
 
-**4. Stay in sync.** After every `git pull`, run `make setup`. If `make doctor` shows a
-FAIL, fix that line before anything else.
+```bash
+make pipeline   # runs notebooks 01 -> 03 headless (about a minute); needs make up
+make doctor     # MongoDB now says OK instead of WARN "empty"
+```
+
+To read the notebooks with their outputs, `make lab` and run them in order with the kernel
+"Python (nycstay)". 04 and 05 still stop at their first `TODO` until packages E, F and G
+are in.
+
+**4. Stay in sync.** After every `git pull`, run `make setup`. When the pull changes the
+pipeline (`src/nycstay/{config,extract,transform,load}`, notebooks 01–03), also run
+`make pipeline`, so your gold data and databases match everyone else's. If `make doctor`
+shows a FAIL, fix that line before anything else.
 
 **What keeps us identical:** `.python-version` and `uv.lock` (Python), `web/.nvmrc` and
 `web/package-lock.json` (Node and web packages; npm refuses any Node but 22), pinned image
@@ -227,6 +237,25 @@ After `make doctor` says OK, you can delete the two `.zip` files to free 3 GB.
 
 Full work packages: [docs/architecture.md §10](docs/architecture.md#10-implementation-map-skeleton-for-the-job-split).
 
+## Progress
+
+| Package | Owner | Status |
+|---|---|---|
+| A · extract (notebook 01) | Minqi Peng | ✅ merged Nov 23 ([#5](https://github.com/mencaire/apan5400-term-project/pull/5)) |
+| B · Spark cleaning + 311 neighborhood join (02 §1–3) | Minqi Peng | ✅ merged Nov 23 ([#6](https://github.com/mencaire/apan5400-term-project/pull/6)) |
+| C · gold tables, scores, land area (02 §4) | Minqi Peng | ✅ merged Nov 23 ([#7](https://github.com/mencaire/apan5400-term-project/pull/7)); 311 window moved to whole months Nov 27 ([#10](https://github.com/mencaire/apan5400-term-project/pull/10)) |
+| D · load MongoDB + PostgreSQL (03) | Haosheng Cao | ✅ merged Nov 27 ([#8](https://github.com/mencaire/apan5400-term-project/pull/8)) |
+| E · API (`src/nycstay/api`, notebook 04) | Pinrui Chen | to do |
+| F · evidence (`analysis.py`, notebook 05) | Jinglin Zhu | to do |
+| G · LLM agent (`POST /api/ask`) | Minqi Peng | to do |
+| H · web page (`web/`) | Pinrui Chen, Jinglin Zhu | to do |
+
+What is in the databases after `make pipeline` (2026-09-14 snapshot, 311 window
+2024-09-01 to 2026-08-31): MongoDB `neighbourhoods` 223 documents (each with a map shape
+and 24 months × 5 complaint groups) and `listings` 29,918; PostgreSQL `complaint_monthly`
+25,460 rows. Both stores have read-only users for the API (`API_MONGO_*`,
+`API_POSTGRES_*` in `.env`).
+
 ## What each person implements
 
 Every function, route and component you own is marked in the code with a comment like
@@ -250,33 +279,33 @@ call. Delete each TODO comment when the work under it is done.
 
 ### Minqi Peng: packages A (extract), B + C (Spark), G (agent), shared architecture
 
+A, B and C are done (extract, `transform/`, `areas.py`, notebooks 01–02, their tests).
+Still to do, package G:
+
 | File | To implement |
 |---|---|
-| `src/nycstay/extract/airbnb.py` | `download_snapshot`, `inventory` |
-| `src/nycstay/extract/nyc311.py` | `find_export_file`, `read_header`, `count_rows_api`, `fetch_window` |
-| `src/nycstay/transform/airbnb.py` | `parse_price`, `clean_listings`, `availability`, `recent_reviews` |
-| `src/nycstay/transform/nyc311.py` | `classify_complaint`, `complaint_group_col`, `read_export`, `clean_requests` |
-| `src/nycstay/transform/geo.py` | `build_index`, `lookup`, `assign_neighbourhood` |
-| `src/nycstay/transform/scores.py` | `complaints_monthly`, `neighbourhood_stats`, `add_scores` |
-| `src/nycstay/areas.py` | `neighbourhood_areas` |
 | `src/nycstay/api/routes/ask.py` | `ask` (`POST /api/ask`) + a new agent module whose tools are the `Repository` methods |
-| `notebooks/01_extract.ipynb`, `notebooks/02_transform_spark.ipynb`; FR7 cell of `notebooks/04_api_demo.ipynb` | every `TODO` cell |
-| Tests | `tests/test_extract.py` (done); un-skip `tests/test_transforms.py`; write known-answer tests for the agent |
+| `notebooks/04_api_demo.ipynb` | the FR7 `TODO` cell |
+| Tests | known-answer tests for the agent |
 
 ### Haosheng Cao: package D (load to MongoDB + PostgreSQL)
 
-| File | To implement |
-|---|---|
-| `src/nycstay/load/mongo.py` | `slugify`, `to_bson_safe`, `neighbourhood_documents` (now with `geometry`), `json_schema`, `create_readonly_user`, `replace_collection` (with the validator) |
-| `src/nycstay/load/postgres.py` | `load_complaint_monthly`, `latest_runs`, `create_readonly_role` |
-| `notebooks/03_load_databases.ipynb` | every `TODO` cell, plus calls to create the read-only users |
-| Tests | un-skip `tests/test_mongo_docs.py` |
+Done (merged Nov 27): `load/mongo.py`, `load/postgres.py`, notebook 03, and
+`tests/test_mongo_docs.py` + `tests/test_load_databases.py` (the latter run against the
+real databases and skip when `make up` isn't running). Small follow-ups from the review,
+none blocking:
+
+- `test_readonly_role_selects_only_with_timeout` should drop its `nycstay_test_ro` role
+  when it finishes.
+- Add the API's read-only connection strings to `config.Settings`, so notebook 03 and
+  the API read `API_*` from one place.
+- Optional: `replace_collection` should refuse to swap in an empty collection.
 
 ### Pinrui Chen: package E (API), H (web page, with Jinglin)
 
 | File | To implement |
 |---|---|
-| `src/nycstay/api/repository.py` (`MongoRepository`) | `rank_neighbourhoods`, `neighbourhood`, `search_listings`, `listing`, `compliance`, `map_features`, `ping` (pass `max_time_ms=QUERY_TIMEOUT_MS` on every query) |
+| `src/nycstay/api/repository.py` (`MongoRepository`) | `rank_neighbourhoods`, `neighbourhood`, `search_listings`, `listing`, `compliance`, `map_features`, `ping` (pass `max_time_ms=QUERY_TIMEOUT_MS` on every query). The data is loaded: connect as the read-only user (`API_MONGO_*`; it lives in the `admin` database, so the URI has the same shape as `MONGO_*`). Listing `_id` is a string; the neighbourhood listing count is `n_listings`. |
 | `src/nycstay/api/routes/neighbourhoods.py` | `rank_neighbourhoods`, `neighbourhood`, `complaints`, `map_features`, `compliance` |
 | `src/nycstay/api/routes/listings.py` | `search_listings`, `listing` |
 | `src/nycstay/api/routes/pipeline.py`, `routes/health.py` | `pipeline_status`, `health` |
@@ -417,7 +446,7 @@ the slides for their own packages.**
 
 | When | What |
 |---|---|
-| Nov 24-28 | evidence charts (F) and the first gold data, so slides use real numbers |
+| Nov 24-28 | evidence charts (F) and the first gold data, so slides use real numbers (gold data and databases: done Nov 27) |
 | by Mon Dec 1 | every owner's slides in the master deck |
 | Tue Dec 2 | Jinglin's final pass (consistent style, numbers checked against the notebooks) |
 | Wed Dec 3 | full rehearsal with the live demo; record the fallback video |
