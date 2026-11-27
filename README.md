@@ -359,12 +359,15 @@ above).
 
 ## Analysis period
 
-**311 complaints: 2024-09-15 to 2026-09-14** (24 months, 7,551,287 requests by the NYC
-Open Data API count). The period ends on the date of the Inside Airbnb snapshot we
-build on (**2026-09-14**), so complaints and listings describe the same moment.
+**311 complaints: 2024-09-01 to 2026-08-31** (24 whole months, 7,544,129 requests by the
+NYC Open Data API count on Nov 27, 2026). The period is the 24 calendar months before the
+month of the Inside Airbnb snapshot we build on (**2026-09-14**), so complaints and
+listings describe the same moment.
 
-- **Ends on the snapshot date:** complaints after it would describe a later city than
+- **Ends just before the snapshot:** complaints after it would describe a later city than
   the listings, prices, and reviews show.
+- **Whole months:** every month in the monthly charts is complete. (A window ending on
+  the snapshot day would start and end with half months, which look like drops.)
 - **Two full years:** each season counts twice (including two heating seasons), so one
   unusual summer or winter doesn't decide a neighborhood's score.
 - **One set of rules:** NYC's short-term rental law (Local Law 18) has been enforced
@@ -372,7 +375,7 @@ build on (**2026-09-14**), so complaints and listings describe the same moment.
 
 The full 2020-present export stays unchanged in `data/raw/nyc_311/`; notebook 02 keeps
 only this period. The dates are set once, as `WINDOW_START` and `WINDOW_END` in
-`src/nycstay/config.py`. In monthly charts, September 2024 and September 2026 are half
+`src/nycstay/config.py`; notebook 02 checks that the gold monthly table has exactly 24
 months.
 
 ## Data and licenses
