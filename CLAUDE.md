@@ -72,7 +72,8 @@ is `api/schemas.py`, published at `/api/docs`. Full rationale: `docs/architectur
   checks all of them.
 - Spark needs Java 17. `get_spark()` pins Spark's Python workers to the `.venv`
   interpreter; don't remove that (a system Python 3.14 caused version-mismatch errors).
-- 311 analysis period: 2024-09-15 to 2026-09-14 (ends on the primary Airbnb snapshot).
+- 311 analysis period: 2024-09-01 to 2026-08-31 (24 whole months before the primary
+  Airbnb snapshot's month; changed Nov 27 from 2024-09-15..2026-09-14 to drop half months).
   The raw export is 2020-present, sorted newest first, with display-name headers mapped
   in `extract/nyc311.KEEP_COLUMNS`.
 - Airbnb snapshot 2026-09-14 is primary. 2025-12-04 has no prices at all; use it only

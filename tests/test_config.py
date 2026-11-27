@@ -1,9 +1,15 @@
+from datetime import date, timedelta
+
 from nycstay import config
 
 
-def test_window_is_24_months_ending_on_primary_snapshot():
-    assert config.WINDOW_END.isoformat() == config.PRIMARY_SNAPSHOT
-    assert (config.WINDOW_END - config.WINDOW_START).days == 729  # inclusive: 730 days
+def test_window_is_24_whole_months_before_primary_snapshot():
+    assert config.WINDOW_START.day == 1
+    assert (config.WINDOW_END + timedelta(days=1)).day == 1  # last day of a month
+    assert config.WINDOW_MONTHS == 24
+    # the window ends with the month before the snapshot's month
+    snapshot = date.fromisoformat(config.PRIMARY_SNAPSHOT)
+    assert config.WINDOW_END + timedelta(days=1) == snapshot.replace(day=1)
 
 
 def test_zones_live_under_data_dir():

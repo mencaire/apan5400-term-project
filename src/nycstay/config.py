@@ -47,10 +47,14 @@ AIRBNB_URL_TEMPLATE = (
 NYC311_EXPORT_DATE = "2026-11-06"
 NYC311_SODA_URL = "https://data.cityofnewyork.us/resource/erm2-nwe9.csv"
 
-# 311 analysis window: the 24 months ending on the primary snapshot date, so complaint
-# counts describe the same period as the listings they are compared with.
-WINDOW_START = date(2024, 9, 15)
-WINDOW_END = date(2026, 9, 14)
+# 311 analysis window: the 24 whole calendar months before the primary snapshot month, so
+# complaint counts describe the same period as the listings they are compared with, and
+# every month in the monthly series is complete (no half months at either end).
+WINDOW_START = date(2024, 9, 1)
+WINDOW_END = date(2026, 8, 31)
+WINDOW_MONTHS = (
+    (WINDOW_END.year - WINDOW_START.year) * 12 + WINDOW_END.month - WINDOW_START.month + 1
+)
 
 # NYC bounding box (lon/lat) used to drop 311 points with bad coordinates.
 NYC_BBOX = {"min_lon": -74.26, "max_lon": -73.69, "min_lat": 40.49, "max_lat": 40.92}
