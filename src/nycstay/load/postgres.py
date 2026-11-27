@@ -2,9 +2,6 @@
 
 PostgreSQL is deliberately small here (under 100K rows). It answers "what ran, when, on
 which data, and did it pass?" while MongoDB serves the app.
-
-Skeleton: connect, apply_schema and RunLogger are kept (every notebook needs them);
-load_complaint_monthly and latest_runs are interfaces only.
 """
 
 from __future__ import annotations
@@ -15,12 +12,14 @@ from types import TracebackType
 
 import pandas as pd
 import psycopg
+from psycopg import sql
 from psycopg.rows import dict_row
 
-from nycstay.config import PROJECT_ROOT, get_settings
+from nycstay.config import COMPLAINT_GROUPS, PROJECT_ROOT, QUERY_TIMEOUT_MS, get_settings
 from nycstay.quality import CheckResult, QualityError, assert_passed, to_frame
 
 SCHEMA_FILE = PROJECT_ROOT / "sql" / "001_metadata_schema.sql"
+COMPLAINT_MONTHLY_COLUMNS = ("neighbourhood", "borough", "month", "complaint_group", "n_complaints")
 
 
 def connect(dsn: str | None = None) -> psycopg.Connection:
@@ -122,32 +121,88 @@ class RunLogger:
         self.finish(exc)
 
 
-# TODO(Haosheng Cao, package D): implement load_complaint_monthly; see the docstring.
 def load_complaint_monthly(conn: psycopg.Connection, monthly: pd.DataFrame) -> int:
     """Replace complaint_monthly with the gold rows (TRUNCATE + COPY). Returns rows loaded.
 
     Columns: neighbourhood, borough, month, complaint_group, n_complaints.
-    Skeleton: implement after the job split.
+    TRUNCATE and COPY run in one transaction: if a row breaks a constraint (unknown group,
+    negative count, duplicate key), nothing is committed and the old rows stay.
     """
-    raise NotImplementedError
+    missing = set(COMPLAINT_MONTHLY_COLUMNS) - set(monthly.columns)
+    if missing:
+        raise ValueError(f"complaint_monthly is missing columns: {sorted(missing)}")
+    unknown = set(monthly["complaint_group"]) - set(COMPLAINT_GROUPS)
+    if unknown:
+        raise ValueError(f"unknown complaint_group values: {sorted(unknown)}")
+
+    rows = monthly[list(COMPLAINT_MONTHLY_COLUMNS)].assign(
+        month=pd.to_datetime(monthly["month"]).dt.date,
+        n_complaints=monthly["n_complaints"].astype(int),
+    )
+    columns = sql.SQL(", ").join(map(sql.Identifier, COMPLAINT_MONTHLY_COLUMNS))
+    try:
+        with conn.cursor() as cur:
+            cur.execute("TRUNCATE complaint_monthly")
+            with cur.copy(sql.SQL("COPY complaint_monthly ({}) FROM STDIN").format(columns)) as cp:
+                for row in rows.itertuples(index=False):
+                    cp.write_row((row[0], row[1], row[2], row[3], int(row[4])))
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    return len(rows)
 
 
-# TODO(Haosheng Cao, package D): implement latest_runs; see the docstring.
 def latest_runs(conn: psycopg.Connection) -> list[dict]:
     """Latest run per notebook (view latest_run) with n_checks and n_failed from dq_check.
 
-    Feeds /api/pipeline/status. Skeleton: implement after the job split.
+    Feeds /api/pipeline/status.
     """
-    raise NotImplementedError
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            """
+            SELECT r.run_id, r.notebook, r.source_snapshot, r.status, r.started_at,
+                   r.finished_at, r.rows_out, r.notes,
+                   COUNT(c.check_id) AS n_checks,
+                   COUNT(c.check_id) FILTER (WHERE NOT c.passed) AS n_failed
+            FROM latest_run r
+            LEFT JOIN dq_check c USING (run_id)
+            GROUP BY r.run_id, r.notebook, r.source_snapshot, r.status, r.started_at,
+                     r.finished_at, r.rows_out, r.notes
+            ORDER BY r.notebook
+            """
+        )
+        return cur.fetchall()
 
 
-# TODO(Haosheng Cao, package D): implement create_readonly_role; see the docstring.
 def create_readonly_role(conn: psycopg.Connection, role: str, password: str) -> None:
     """Create (or update) a login role that can only SELECT, with
     statement_timeout = QUERY_TIMEOUT_MS (config.py).
 
     The API and the agent connect as this role (API_POSTGRES_USER / API_POSTGRES_PASSWORD
-    in .env). Idempotent, so notebook 03 can run it on every load.
-    Skeleton: implement after the job split (package D).
+    in .env). Idempotent, so notebook 03 can run it on every load. Every transaction of
+    the role is read-only as well, so even a missed GRANT can't let it write.
     """
-    raise NotImplementedError
+    name, pwd = sql.Identifier(role), sql.Literal(password)
+    with conn.cursor() as cur:
+        cur.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (role,))
+        verb = "ALTER" if cur.fetchone() else "CREATE"
+        statements = [
+            sql.SQL(verb + " ROLE {} LOGIN PASSWORD {}").format(name, pwd),
+            sql.SQL("GRANT CONNECT ON DATABASE {} TO {}").format(
+                sql.Identifier(conn.info.dbname), name
+            ),
+            sql.SQL("GRANT USAGE ON SCHEMA public TO {}").format(name),
+            sql.SQL("GRANT SELECT ON ALL TABLES IN SCHEMA public TO {}").format(name),
+            # tables created later (e.g. by a new schema file) are readable too
+            sql.SQL(
+                "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO {}"
+            ).format(name),
+            sql.SQL("ALTER ROLE {} SET statement_timeout = {}").format(
+                name, sql.Literal(QUERY_TIMEOUT_MS)
+            ),
+            sql.SQL("ALTER ROLE {} SET default_transaction_read_only = on").format(name),
+        ]
+        for statement in statements:
+            cur.execute(statement)
+    conn.commit()
