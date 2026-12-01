@@ -247,7 +247,7 @@ Full work packages: [docs/architecture.md §10](docs/architecture.md#10-implemen
 | D · load MongoDB + PostgreSQL (03) | Haosheng Cao | ✅ merged Nov 27 ([#8](https://github.com/mencaire/apan5400-term-project/pull/8)) |
 | E · API (`src/nycstay/api`, notebook 04) | Pinrui Chen | to do |
 | F · evidence (`analysis.py`, notebook 05) | Jinglin Zhu | to do |
-| G · LLM agent (`POST /api/ask`, Gemini) | Minqi Peng | in review (`AskPanel.jsx` is in H) |
+| G · LLM agent (`POST /api/ask`, Gemini) | Minqi Peng | in review, with `AskPanel.jsx` (from H) |
 | H · web page (`web/`) | Pinrui Chen, Jinglin Zhu | to do |
 
 What is in the databases after `make pipeline` (2026-09-14 snapshot, 311 window
@@ -273,7 +273,7 @@ call. Delete each TODO comment when the work under it is done.
 | `web/src/components/ComplaintChart.jsx` | monthly complaint chart (FR2, recharts) |
 | `web/src/components/ListingCards.jsx` | listings that fit the filters (FR3) |
 | `web/src/components/ListingDetail.jsx` | one listing with amenities and reviews (FR4) |
-| `web/src/components/AskPanel.jsx` | the agent chat panel (FR7) |
+| `web/src/components/AskPanel.jsx` | the agent chat panel (FR7): done Dec 1 by Minqi with package G |
 | `notebooks/05_evidence.ipynb` | every `TODO` cell |
 | Tests | in `tests/test_analysis.py`, remove `@skip_until_f` from the three analysis tests (the `areas` test already runs) |
 
