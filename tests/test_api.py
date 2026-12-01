@@ -1,20 +1,22 @@
 """API tests run against an in-memory fake repository, so no database is needed."""
 
+from datetime import datetime
+
 import pytest
 from fastapi.testclient import TestClient
 
 from nycstay.api import create_app
 from nycstay.api.repository import Weights
 
-# Skeleton: these tests are the spec for code not written yet. Remove this line for a
-# module once its functions are implemented.
-pytestmark = pytest.mark.skip(reason="skeleton: not implemented yet")
-
 
 class FakeRepo:
     def __init__(self):
         self.last_rank_call = None
-        self.nbhd = {"_id": "astoria", "name": "Astoria", "complaints_monthly": [{"noise": 5}]}
+        self.nbhd = {
+            "_id": "astoria",
+            "name": "Astoria",
+            "complaints_monthly": [{"month": datetime(2026, 9, 1), "noise": 5}],
+        }
 
     def rank_neighbourhoods(self, room_type, max_price, weights, limit):
         self.last_rank_call = (room_type, max_price, weights, limit)
@@ -84,7 +86,9 @@ def test_unknown_neighbourhood_is_404(client):
 
 
 def test_complaints_route(client):
-    assert client.get("/api/neighbourhoods/astoria/complaints").json() == [{"noise": 5}]
+    assert client.get("/api/neighbourhoods/astoria/complaints").json() == [
+        {"month": "2026-09", "noise": 5}
+    ]
 
 
 def test_listing_routes(client):
@@ -98,10 +102,6 @@ def test_pipeline_status(client):
 
 
 def test_dates_are_iso_8601():
-    from datetime import datetime
-
-    from nycstay.api import create_app
-
     run = {"notebook": "01_extract", "started_at": datetime(2026, 11, 7, 9, 30)}
     app = create_app(object(), status=lambda: [run])  # type: ignore[arg-type]
     body = TestClient(app).get("/api/pipeline/status").json()

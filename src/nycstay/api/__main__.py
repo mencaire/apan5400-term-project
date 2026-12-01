@@ -3,13 +3,12 @@
 import uvicorn
 
 from nycstay.api.main import create_app
-from nycstay.api.repository import MongoRepository, postgres_status
+from nycstay.api.repository import MongoRepository, get_api_db, postgres_status
 from nycstay.config import API_HOST, API_PORT
-from nycstay.load.mongo import get_db
 
 
 def main() -> None:
-    app = create_app(MongoRepository(get_db()), status=postgres_status)
+    app = create_app(MongoRepository(get_api_db()), status=postgres_status)
     uvicorn.run(app, host=API_HOST, port=API_PORT)
 
 
