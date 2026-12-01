@@ -90,6 +90,8 @@ class Settings:
     mongo_db: str
     socrata_app_token: str | None
     spark_driver_memory: str
+    api_postgres_dsn: str
+    api_mongo_uri: str
 
 
 def get_settings() -> Settings:
@@ -105,12 +107,24 @@ def get_settings() -> Settings:
     mongo_host = os.getenv("MONGO_HOST", "localhost")
     mongo_port = os.getenv("MONGO_PORT", "27018")
 
+    api_pg_user = quote_plus(os.getenv("API_POSTGRES_USER", "nycstay_api"))
+    api_pg_password = quote_plus(os.getenv("API_POSTGRES_PASSWORD", "change-me-too"))
+    api_mongo_user = quote_plus(os.getenv("API_MONGO_USER", "nycstay_api"))
+    api_mongo_password = quote_plus(os.getenv("API_MONGO_PASSWORD", "change-me-too"))
+
     return Settings(
         postgres_dsn=f"postgresql://{pg_user}:{pg_password}@{pg_host}:{pg_port}/{pg_db}",
         mongo_uri=f"mongodb://{mongo_user}:{mongo_password}@{mongo_host}:{mongo_port}/",
         mongo_db=os.getenv("MONGO_DB", "nycstay"),
         socrata_app_token=os.getenv("SOCRATA_APP_TOKEN") or None,
         spark_driver_memory=os.getenv("SPARK_DRIVER_MEMORY", "6g"),
+        api_postgres_dsn=(
+            f"postgresql://{api_pg_user}:{api_pg_password}@{pg_host}:{pg_port}/{pg_db}"
+        ),
+        api_mongo_uri=(
+            f"mongodb://{api_mongo_user}:{api_mongo_password}"
+            f"@{mongo_host}:{mongo_port}/?authSource=admin"
+        ),
     )
 
 

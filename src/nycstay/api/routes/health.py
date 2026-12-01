@@ -7,17 +7,31 @@ the page can show which store is down).
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 
 from nycstay.api.deps import Repo
-from nycstay.api.routes import not_implemented
 from nycstay.api.schemas import Health
 
 router = APIRouter(tags=["health"])
 
 
-# TODO(Pinrui Chen, package E): implement health; see the docstring.
 @router.get("/health", response_model=Health, response_model_exclude_unset=True)
-def health(repo: Repo):
+def health(repo: Repo, request: Request):
     """Is each store reachable? {"status": "ok" | "degraded", "mongo": ..., "postgres": ...}"""
-    raise not_implemented()
+    try:
+        mongo = repo.ping()
+    except Exception:
+        mongo = "unavailable"
+    try:
+        status = request.app.state.status
+        if status is None:
+            raise RuntimeError("PostgreSQL is not configured")
+        status()
+        postgres = "ok"
+    except Exception:
+        postgres = "unavailable"
+    return {
+        "status": "ok" if mongo != "unavailable" and postgres == "ok" else "degraded",
+        "mongo": mongo,
+        "postgres": postgres,
+    }

@@ -15,10 +15,17 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from pymongo import MongoClient
 from pymongo.database import Database
 
-from nycstay.config import QUERY_TIMEOUT_MS  # noqa: F401  (used by the implementation)
+from nycstay.config import QUERY_TIMEOUT_MS, get_settings
 from nycstay.load.mongo import SCORE_PARTS
+
+
+def get_api_db() -> Database:
+    """Open the serving database with the read-only user created by notebook 03."""
+    settings = get_settings()
+    return MongoClient(settings.api_mongo_uri, serverSelectionTimeoutMS=5000)[settings.mongo_db]
 
 
 @dataclass(frozen=True)
@@ -59,7 +66,6 @@ class MongoRepository:
     def __init__(self, db: Database):
         self.db = db
 
-    # TODO(Pinrui Chen, package E): implement rank_neighbourhoods; see the docstring.
     def rank_neighbourhoods(
         self, room_type: str, max_price: float, weights: Weights, limit: int = 20
     ) -> list[dict[str, Any]]:
@@ -71,14 +77,60 @@ class MongoRepository:
         complaints_per_km2, registered_share, median_price, n_listings,
         avg_review_score, avg_open_share and scores.
         """
-        raise NotImplementedError
+        parts = weights.as_dict()
+        total = sum(parts.values())
+        weighted = {
+            "$add": [
+                {"$multiply": [f"$room_types.scores.{part}", weight]}
+                for part, weight in parts.items()
+            ]
+        }
+        pipeline = [
+            {"$match": {"room_types.room_type": room_type}},
+            {
+                "$project": {
+                    "name": 1,
+                    "borough": 1,
+                    "complaints_per_km2": 1,
+                    "registered_share": 1,
+                    "room_types": 1,
+                }
+            },
+            {"$unwind": "$room_types"},
+            {
+                "$match": {
+                    "room_types.room_type": room_type,
+                    "room_types.median_price": {"$ne": None, "$lte": max_price},
+                    **{f"room_types.scores.{part}": {"$ne": None} for part in SCORE_PARTS},
+                }
+            },
+            {"$addFields": {"match_score": {"$divide": [weighted, total]} if total else 0}},
+            {"$sort": {"match_score": -1, "name": 1}},
+            {"$limit": limit},
+            {
+                "$project": {
+                    "_id": 1,
+                    "name": 1,
+                    "borough": 1,
+                    "match_score": 1,
+                    "complaints_per_km2": 1,
+                    "registered_share": 1,
+                    "median_price": "$room_types.median_price",
+                    "n_listings": "$room_types.n_listings",
+                    "avg_review_score": "$room_types.avg_review_score",
+                    "avg_open_share": "$room_types.avg_open_share",
+                    "scores": "$room_types.scores",
+                }
+            },
+        ]
+        return list(self.db.neighbourhoods.aggregate(pipeline, maxTimeMS=QUERY_TIMEOUT_MS))
 
-    # TODO(Pinrui Chen, package E): implement neighbourhood; see the docstring.
     def neighbourhood(self, neighbourhood_id: str) -> dict[str, Any] | None:
         """One neighbourhood document by _id (slug), or None."""
-        raise NotImplementedError
+        return self.db.neighbourhoods.find_one(
+            {"_id": neighbourhood_id}, {"geometry": 0}, max_time_ms=QUERY_TIMEOUT_MS
+        )
 
-    # TODO(Pinrui Chen, package E): implement search_listings; see the docstring.
     def search_listings(
         self, neighbourhood: str | None = None, room_type: str | None = None,
         max_price: float | None = None, max_min_nights: int | None = None, limit: int = 50,
@@ -88,33 +140,84 @@ class MongoRepository:
         Leave out recent_reviews and amenities (the detail call returns them). Must use the
         (neighbourhood, room_type, price) index.
         """
-        raise NotImplementedError
+        query: dict[str, Any] = {"price": {"$gte": 0}}
+        if neighbourhood:
+            match = self.db.neighbourhoods.find_one(
+                {"_id": neighbourhood}, {"name": 1}, max_time_ms=QUERY_TIMEOUT_MS
+            )
+            query["neighbourhood"] = match["name"] if match else neighbourhood
+        if room_type:
+            query["room_type"] = room_type
+        if max_price is not None:
+            query["price"]["$lte"] = max_price
+        if max_min_nights is not None:
+            query["minimum_nights"] = {"$lte": max_min_nights}
+        summary_fields = {
+            "_id": 1,
+            "name": 1,
+            "neighbourhood": 1,
+            "room_type": 1,
+            "price": 1,
+            "minimum_nights": 1,
+            "review_scores_rating": 1,
+            "open_share_365": 1,
+            "is_registered": 1,
+        }
+        cursor = self.db.listings.find(query, summary_fields, max_time_ms=QUERY_TIMEOUT_MS)
+        return list(cursor.sort("price", 1).limit(limit))
 
-    # TODO(Pinrui Chen, package E): implement listing; see the docstring.
     def listing(self, listing_id: str) -> dict[str, Any] | None:
         """FR4. One listing document by _id, with amenities and recent reviews, or None."""
-        raise NotImplementedError
+        return self.db.listings.find_one({"_id": listing_id}, max_time_ms=QUERY_TIMEOUT_MS)
 
-    # TODO(Pinrui Chen, package E): implement compliance; see the docstring.
     def compliance(self) -> list[dict[str, Any]]:
         """FR5. name, borough, n_listings, registered_share per neighbourhood, highest first."""
-        raise NotImplementedError
+        cursor = self.db.neighbourhoods.find(
+            {},
+            {"_id": 0, "name": 1, "borough": 1, "n_listings": 1, "registered_share": 1},
+            max_time_ms=QUERY_TIMEOUT_MS,
+        )
+        return list(cursor.sort([("registered_share", -1), ("name", 1)]))
 
-    # TODO(Pinrui Chen, package E): implement map_features; see the docstring.
     def map_features(self) -> dict[str, Any]:
         """Map. GeoJSON FeatureCollection of every neighbourhood: geometry plus properties
         {id, name, borough}. Project only those fields (geometry is the bulk of each doc)."""
-        raise NotImplementedError
+        cursor = self.db.neighbourhoods.find(
+            {},
+            {"_id": 1, "name": 1, "borough": 1, "geometry": 1},
+            max_time_ms=QUERY_TIMEOUT_MS,
+        )
+        return {
+            "type": "FeatureCollection",
+            "features": [
+                {
+                    "type": "Feature",
+                    "geometry": row["geometry"],
+                    "properties": {
+                        "id": row["_id"],
+                        "name": row["name"],
+                        "borough": row["borough"],
+                    },
+                }
+                for row in cursor
+                if row.get("geometry")
+            ],
+        }
 
-    # TODO(Pinrui Chen, package E): implement ping; see the docstring.
     def ping(self) -> str:
         """Health check: the MongoDB server version, or raise if it is unreachable."""
-        raise NotImplementedError
+        return self.db.command({"buildInfo": 1, "maxTimeMS": QUERY_TIMEOUT_MS})["version"]
 
 
 def postgres_status() -> list[dict[str, Any]]:
     """FR8. Latest pipeline run per notebook, from PostgreSQL."""
+    from psycopg.conninfo import make_conninfo
+
     from nycstay.load.postgres import connect, latest_runs
 
-    with connect() as conn:
+    dsn = make_conninfo(
+        get_settings().api_postgres_dsn,
+        options=f"-c statement_timeout={QUERY_TIMEOUT_MS}",
+    )
+    with connect(dsn) as conn:
         return latest_runs(conn)

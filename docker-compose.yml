@@ -60,11 +60,15 @@ services:
       MONGO_USER: ${MONGO_USER:-nycstay}
       MONGO_PASSWORD: ${MONGO_PASSWORD:-change-me}
       MONGO_DB: ${MONGO_DB:-nycstay}
+      API_MONGO_USER: ${API_MONGO_USER:-nycstay_api}
+      API_MONGO_PASSWORD: ${API_MONGO_PASSWORD:-change-me-too}
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
       POSTGRES_USER: ${POSTGRES_USER:-nycstay}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
       POSTGRES_DB: ${POSTGRES_DB:-nycstay}
+      API_POSTGRES_USER: ${API_POSTGRES_USER:-nycstay_api}
+      API_POSTGRES_PASSWORD: ${API_POSTGRES_PASSWORD:-change-me-too}
     ports:
       - "${API_PORT:-8000}:8000"
 

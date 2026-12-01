@@ -7,16 +7,14 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 
 from nycstay.api.deps import Repo
-from nycstay.api.routes import not_implemented
 from nycstay.api.schemas import Listing, ListingSummary, RoomType
 
 router = APIRouter(tags=["listings"])
 
 
-# TODO(Pinrui Chen, package E): implement search_listings; see the docstring.
 @router.get("/listings", response_model=list[ListingSummary], response_model_exclude_unset=True)
 def search_listings(
     repo: Repo,
@@ -27,11 +25,19 @@ def search_listings(
     limit: Annotated[int, Query(ge=1, le=500)] = 50,
 ):
     """FR3. Priced listings matching the filters, cheapest first -> repo.search_listings."""
-    raise not_implemented()
+    return repo.search_listings(
+        neighbourhood=neighbourhood,
+        room_type=room_type,
+        max_price=max_price,
+        max_min_nights=max_min_nights,
+        limit=limit,
+    )
 
 
-# TODO(Pinrui Chen, package E): implement listing; see the docstring.
 @router.get("/listings/{listing_id}", response_model=Listing, response_model_exclude_unset=True)
 def listing(listing_id: str, repo: Repo):
     """FR4. One listing with amenities and recent reviews; 404 if unknown."""
-    raise not_implemented()
+    result = repo.listing(listing_id)
+    if result is None:
+        raise HTTPException(404, "Listing not found")
+    return result
