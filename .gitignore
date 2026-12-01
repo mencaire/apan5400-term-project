@@ -34,3 +34,4 @@ derby.log
 
 # Submission build output (make submission)
 submission/
+.claude/launch.json

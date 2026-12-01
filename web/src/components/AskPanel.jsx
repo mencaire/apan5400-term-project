@@ -40,7 +40,14 @@ function Answer({ text }) {
   const blocks = [];
   for (const raw of text.split("\n")) {
     const line = raw.trimEnd();
-    const bullet = line.match(/^(\s*)[*-]\s+(.*)$/);
+    // The API already tidies answers (agent.tidy_answer); headings and numbered lists are
+    // handled here too in case one slips through.
+    const heading = line.match(/^\s*#{1,6}\s+(.*?)\s*#*$/);
+    if (heading) {
+      blocks.push({ type: "p", text: `**${heading[1].replaceAll("**", "")}**` });
+      continue;
+    }
+    const bullet = line.match(/^(\s*)(?:[*+•-]|\d{1,2}[.)])\s+(.*)$/);
     if (bullet) {
       const depth = bullet[1].length >= 2 ? 1 : 0;
       const last = blocks.at(-1);

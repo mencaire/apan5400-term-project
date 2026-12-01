@@ -17,7 +17,16 @@ from google.genai import errors as genai_errors
 from google.genai import types
 
 from nycstay.api import create_app
-from nycstay.api.agent import NO_ANSWER, Agent, AgentError, AgentTools, gemini_client
+from nycstay.api.agent import (
+    NO_ANSWER,
+    REWRITE_IN_ENGLISH,
+    Agent,
+    AgentError,
+    AgentTools,
+    gemini_client,
+    is_english,
+    tidy_answer,
+)
 from nycstay.api.repository import Weights
 from nycstay.config import AGENT_MAX_ROWS, AGENT_MAX_STEPS
 
@@ -51,9 +60,10 @@ class FakeRepo:
                 "complaints_monthly": [],
             },
         }  # fmt: skip
+        names = {1: "Room 1", 2: "Room 2", 3: "全新套房"}  # 3: "brand-new suite"
         self.listings = {
             str(i): {
-                "_id": str(i), "name": f"Room {i}", "neighbourhood": "Oakwood",
+                "_id": str(i), "name": names[i], "neighbourhood": "Oakwood",
                 "room_type": "Private room", "price": 40.0 + i, "minimum_nights": 30,
                 "host_key": "secret-hash", "amenities": [f"a{j}" for j in range(40)],
                 "recent_reviews": [{"date": MONTHS[0], "comments": "x" * 1000}] * 5,
@@ -215,6 +225,58 @@ def test_gemini_errors_become_agent_errors(repo):
         Agent(repo, ScriptedLLM(error)).ask("Anything")
 
 
+# --- Answer format and language ------------------------------------------------------------
+def test_tidy_answer_keeps_one_format():
+    raw = """Here are the matches:
+
+### Top Quiet Neighborhoods
+*   **Oakwood** (Staten Island): *quiet*, **$47/night**
+    * *Private Bathroom* – $44/night
+1. Numbered item
+---
+
+
+Fields like max_min_nights stay as they are."""
+    assert tidy_answer(raw) == (
+        "Here are the matches:\n\n"
+        "**Top Quiet Neighborhoods**\n"
+        "- **Oakwood** (Staten Island): quiet, **$47/night**\n"
+        "  - Private Bathroom – $44/night\n"
+        "- Numbered item\n\n"
+        "Fields like max_min_nights stay as they are."
+    )
+
+
+@pytest.mark.parametrize(
+    ("text", "english"),
+    [("Café on Saint-Marks, 1,587 complaints/km²", True), ("全新套房 – $43/night", False),
+     ("Уютная комната", False), ("", True)],
+)  # fmt: skip
+def test_is_english(text, english):
+    assert is_english(text) is english
+
+
+def test_non_english_answer_is_rewritten(repo):
+    llm = ScriptedLLM(
+        call("search_listings", neighbourhood="Oakwood"),
+        text('- "全新套房": $43/night'),
+        text('- A "Brand-new suite" (listing 3): $43/night'),
+    )
+    result = Agent(repo, llm).ask("Rooms in Oakwood?")
+
+    assert result.answer == '- A "Brand-new suite" (listing 3): $43/night'
+    rewrite = llm.requests[-1]
+    assert rewrite["contents"][-1].parts[0].text == REWRITE_IN_ENGLISH
+    assert rewrite["config"].tool_config.function_calling_config.mode == "NONE"
+    assert len(result.tool_calls) == 1  # the rewrite is not a lookup
+
+
+def test_english_answer_is_not_rewritten(repo):
+    llm = ScriptedLLM(text("### Answer\n* **Oakwood** is quiet."))
+    assert Agent(repo, llm).ask("Quiet?").answer == "**Answer**\n- **Oakwood** is quiet."
+    assert len(llm.requests) == 1
+
+
 # --- Known answers from the tools (no model needed) ------------------------------------------
 def test_profile_resolves_nicknames_and_totals_complaints(repo):
     tools = AgentTools(repo)
@@ -343,6 +405,30 @@ def test_live_noise_total(live_agent):
 def test_live_lowest_registration(live_agent):
     result = live_agent.ask("Which neighborhood has the lowest registration share?")
     assert "Bedford-Stuyvesant" in result.answer
+
+
+@pytest.mark.llm
+@live
+def test_live_non_english_listing_name_is_described_in_english(live_agent):
+    result = live_agent.ask("List every private room in Oakwood for a 30-night stay.")
+    assert is_english(result.answer), result.answer
+    assert "43" in result.answer  # the listing named in Chinese is still there
+
+
+@pytest.mark.llm
+@live
+def test_live_question_in_another_language_gets_english(live_agent):
+    result = live_agent.ask("Astoria 一共有多少噪音投诉？")
+    assert is_english(result.answer), result.answer
+    assert "360" in result.answer
+
+
+@pytest.mark.llm
+@live
+def test_live_answer_has_no_headings_or_italics(live_agent):
+    result = live_agent.ask("Best private rooms under $60, and which listings should I look at?")
+    assert result.answer == tidy_answer(result.answer)
+    assert not any(line.lstrip().startswith("#") for line in result.answer.splitlines())
 
 
 @pytest.mark.llm

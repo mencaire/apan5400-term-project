@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import difflib
 import math
+import re
+import unicodedata
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any, Protocol
@@ -67,8 +69,21 @@ gives a budget. Listings for long stays need minimum_nights <= the planned stay,
 When you suggest listings after ranking neighborhoods, search inside the top one to three
 ranked neighborhoods (pass neighbourhood), not across the whole city.
 
-Write a short answer (a few sentences or a short list). Name neighborhoods and listings,
-give prices in dollars, and round numbers. Use US spelling "neighborhood" in prose.
+Language: always answer in English, even when the question or the data is in another
+language. Never copy non-English text from the data. When a listing name or review is not
+in English, describe it in English instead (for example: a "Brand-new suite", listing
+1234) and give the listing id.
+
+Format (the page shows only these elements):
+- Start with one plain sentence that answers the question. No title or heading.
+- For several items, a list with one item per line starting with "- ". Put a listing under
+  its neighborhood as a sub-item indented by two spaces ("  - "). At most 5 top-level items
+  and 2 sub-items each.
+- Neighborhood names in **bold**. Listing names in plain text inside double quotes.
+- Prices like "$47/night". Whole numbers with thousands separators (36,016); shares as
+  percentages (12%).
+- Nothing else: no headings (#), tables, italics, code, links, emoji, numbered lists, or
+  closing offers such as "Let me know if...". Use US spelling "neighborhood".
 """
 
 _ROOM_TYPE = {"type": "string", "enum": list(ROOM_TYPES)}
@@ -366,6 +381,44 @@ class AgentResult:
 
 
 NO_ANSWER = "Sorry, I could not find an answer to that in the NYC Stay Lens data."
+REWRITE_IN_ENGLISH = (
+    "Your answer contains text that is not in English. Rewrite the same answer in English "
+    "only: describe any non-English listing name in English and give its listing id. Keep "
+    "the same facts and the same format."
+)
+
+
+def is_english(text: str) -> bool:
+    """True when every letter is Latin (accents allowed: 'Café' is fine, '套房' is not)."""
+    return all(ord(ch) <= 0x024F or not unicodedata.category(ch).startswith("L") for ch in text)
+
+
+_HEADING = re.compile(r"^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$")
+_BULLET = re.compile(r"^(\s*)(?:[*+•\-]|\d{1,2}[.)])\s+(.*)$")
+_ITALIC = re.compile(r"(?<![*\w])[*_](?![*_\s])([^*_\n]+?)(?<![*_\s])[*_](?![*\w])")
+_RULE = re.compile(r"^\s*([-*_])(\s*\1){2,}\s*$")
+
+
+def tidy_answer(text: str) -> str:
+    """Put a model answer in the one format the page renders: paragraphs, "- " bullets
+    (sub-items indented by two spaces) and **bold**. Headings become bold lines; numbered,
+    "*" and "•" bullets become "- "; italics, rules and extra blank lines are dropped."""
+    lines: list[str] = []
+    for raw in text.strip().splitlines():
+        line = raw.rstrip()
+        if _RULE.match(line):
+            continue
+        if heading := _HEADING.match(line):
+            title = heading.group(1).strip("*").strip()
+            line = f"**{title}**"
+        elif bullet := _BULLET.match(line):
+            indent, body = bullet.groups()
+            line = ("  - " if len(indent.expandtabs(4)) >= 2 else "- ") + body.strip()
+        line = _ITALIC.sub(r"\1", line)
+        if not line.strip() and (not lines or not lines[-1].strip()):
+            continue  # at most one blank line in a row, none at the start
+        lines.append(line)
+    return "\n".join(lines).strip()
 
 
 class Agent:
@@ -406,7 +459,7 @@ class Agent:
             response = self._generate(contents, allow_tools=step < AGENT_MAX_STEPS - 1)
             calls = response.function_calls or []
             if not calls:
-                return AgentResult((response.text or "").strip() or NO_ANSWER, tool_calls)
+                return AgentResult(self._finish(contents, response), tool_calls)
             contents.append(response.candidates[0].content)
             parts = []
             for call in calls:
@@ -421,6 +474,21 @@ class Agent:
                 )
             contents.append(types.Content(role="user", parts=parts))
         return AgentResult(NO_ANSWER, tool_calls)
+
+    def _finish(self, contents: list[types.Content], response) -> str:
+        """The final answer, tidied. If it is not all English (a listing name copied from
+        the data, say), ask the model once to rewrite it in English."""
+        answer = tidy_answer(response.text or "")
+        if answer and not is_english(answer):
+            retry = [
+                *contents,
+                response.candidates[0].content,
+                types.Content(role="user", parts=[types.Part.from_text(text=REWRITE_IN_ENGLISH)]),
+            ]
+            rewritten = tidy_answer(self._generate(retry, allow_tools=False).text or "")
+            if rewritten:
+                answer = rewritten
+        return answer or NO_ANSWER
 
 
 def ask(repo: Repository, llm: LLMClient, question: str) -> AgentResult:
