@@ -6,9 +6,14 @@
 //   https://basemaps.cartocdn.com/gl/positron-gl-style/style.json
 // Credit shown by CreditsFooter (© OpenStreetMap contributors, © CARTO).
 import { useEffect, useMemo, useState } from "react";
+import { setWorkerUrl } from "maplibre-gl";
+import mapWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import Map, { Layer, NavigationControl, Source } from "react-map-gl/maplibre";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { getMapFeatures } from "../api.js";
+
+// Vite gives the worker a hashed asset name; point MapLibre to that bundled URL.
+setWorkerUrl(mapWorkerUrl);
 
 const FILL_ID = "neighbourhood-fills";
 const fillLayer = {
