@@ -80,6 +80,13 @@ WEB_DIST_DIR = PROJECT_ROOT / "web" / "dist"
 # PostgreSQL statement_timeout), so one slow query can't hang the demo.
 QUERY_TIMEOUT_MS = 2_000
 
+# --- LLM agent chat (FR7, api/agent.py) -------------------------------------------------
+# Gemini model the agent uses (GEMINI_API_KEY in .env turns the agent on).
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
+AGENT_MAX_STEPS = 6  # model calls per question; the last one must answer without tools
+AGENT_MAX_ROWS = 10  # most rows one tool call hands to the model
+AGENT_TIMEOUT_MS = 30_000  # one Gemini request gives up after this long
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -92,6 +99,7 @@ class Settings:
     spark_driver_memory: str
     api_postgres_dsn: str
     api_mongo_uri: str
+    gemini_api_key: str | None = None
 
 
 def get_settings() -> Settings:
@@ -125,6 +133,7 @@ def get_settings() -> Settings:
             f"mongodb://{api_mongo_user}:{api_mongo_password}"
             f"@{mongo_host}:{mongo_port}/?authSource=admin"
         ),
+        gemini_api_key=os.getenv("GEMINI_API_KEY") or None,
     )
 
 

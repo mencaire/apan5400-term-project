@@ -40,3 +40,27 @@ body { margin: 0; }
 .status-badge.good { background: #e7f4ee; color: #176c65; }
 .status-badge.bad, .app-error { background: #fbe9e5; color: #a32620; }
 .app-error, .app-notice { margin: 10px 20px 0; padding: 8px; }
+.ask-panel { margin: 0 20px 16px; }
+.ask-form { display: flex; gap: 8px; }
+.ask-form input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 5px;
+  padding: 8px; font: inherit; color: var(--ink); }
+.ask-form button, .ask-examples button { border: 1px solid #176c65; border-radius: 5px;
+  font: inherit; cursor: pointer; }
+.ask-form button { padding: 8px 16px; background: #176c65; color: #fff; }
+.ask-form button:disabled { opacity: 0.5; cursor: default; }
+.ask-examples { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0; }
+.ask-examples .muted { margin: 0; }
+.ask-examples button { padding: 3px 9px; background: #fff; color: #176c65; font-size: 12px; }
+.ask-examples button:disabled { opacity: 0.5; cursor: default; }
+.ask-turns { display: flex; flex-direction: column; gap: 12px; }
+.ask-turn { border-top: 1px solid var(--line); padding-top: 10px; }
+.ask-turn .app-error { margin: 6px 0; }
+.ask-question { margin: 0 0 6px; font-weight: 600; }
+.ask-answer p { margin: 0 0 6px; }
+.ask-answer ul { margin: 0 0 6px; padding-left: 20px; }
+.ask-answer li.nested { margin-left: 18px; list-style: circle; }
+.ask-tools { font-size: 12px; color: var(--muted); }
+.ask-tools summary { cursor: pointer; }
+.ask-tools ol { margin: 6px 0 0; padding-left: 20px; }
+.ask-tools code { font-size: 11px; color: var(--ink); overflow-wrap: anywhere; }
+.ask-tools li.failed code { color: #a32620; }
