@@ -33,8 +33,16 @@ export default function ListingDetail({ listingId, onClose }) {
 
   if (!listingId) return null; // null = hidden
 
-  // Registration field name: check in notebook cell 9 (FR4) and keep the one that exists.
-  const registration = listing?.license ?? listing?.registration ?? listing?.registration_status;
+  // Local Law 18: is_registered (bool) plus the licence text when the host gave one.
+  const registration = listing?.license
+    ? `Registered (${listing.license})`
+    : listing?.is_registered
+      ? "Registered"
+      : "Not registered";
+  const rating =
+    listing?.review_scores_rating != null
+      ? `${listing.review_scores_rating} ★ · ${listing.number_of_reviews ?? 0} reviews`
+      : `${listing?.number_of_reviews ?? 0} reviews`;
   const reviews = [...(listing?.recent_reviews || [])]
     .sort((a, b) => String(b.date ?? "").localeCompare(String(a.date ?? "")))
     .slice(0, 5);
@@ -77,7 +85,9 @@ export default function ListingDetail({ listingId, onClose }) {
               <dt>Minimum nights</dt>
               <dd style={{ margin: 0 }}>{listing.minimum_nights || "—"}</dd>
               <dt>Registration</dt>
-              <dd style={{ margin: 0 }}>{registration || "Not listed"}</dd>
+              <dd style={{ margin: 0 }}>{registration}</dd>
+              <dt>Reviews</dt>
+              <dd style={{ margin: 0 }}>{rating}</dd>
             </dl>
 
             <h3>Amenities</h3>
