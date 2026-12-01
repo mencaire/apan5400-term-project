@@ -69,6 +69,8 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-nycstay}
       API_POSTGRES_USER: ${API_POSTGRES_USER:-nycstay_api}
       API_POSTGRES_PASSWORD: ${API_POSTGRES_PASSWORD:-change-me-too}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash}
     ports:
       - "${API_PORT:-8000}:8000"
 

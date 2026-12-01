@@ -22,6 +22,7 @@ dependencies = [
     "fastapi>=0.115",         # REST API (+ serves the built web page)
     "uvicorn[standard]>=0.30", # ASGI server that runs the FastAPI app
     "matplotlib>=3.11.2",     # charts in notebook 05
+    "google-genai>=1.0",
 ]
 
 [project.optional-dependencies]
@@ -57,6 +58,7 @@ filterwarnings = [
 ]
 markers = [
     "spark: needs a local Spark session (Java 17+); skipped when Java is missing",
+    "llm: calls the Gemini API; runs only with NYCSTAY_LLM_TESTS=1 and GEMINI_API_KEY",
 ]
 
 [tool.ruff]

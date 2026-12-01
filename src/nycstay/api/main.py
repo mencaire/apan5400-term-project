@@ -5,8 +5,7 @@ status (PostgreSQL). The routes in `routes/` and the models in `schemas.py` are 
 contract; interactive docs are at /api/docs. FR numbers match the proposal's functional
 requirements.
 
-Skeleton: the app, error format and routing are in place. Every route answers 501 until
-it is implemented (work packages E and G in docs/architecture.md §10).
+POST /api/ask (FR7) runs the LLM agent in api/agent.py; it needs a Gemini client (llm).
 """
 
 from __future__ import annotations
@@ -20,6 +19,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from nycstay.api.agent import LLMClient
 from nycstay.api.repository import Repository
 from nycstay.api.routes import ask, health, listings, neighbourhoods, pipeline
 from nycstay.config import WEB_DIST_DIR
@@ -33,11 +33,14 @@ PAGE_NOT_BUILT = """<!doctype html><meta charset="utf-8"><title>NYC Stay Lens</t
 The API docs are at <a href="/api/docs">/api/docs</a>.</p>"""
 
 
-def create_app(repo: Repository, status: StatusFn | None = None) -> FastAPI:
+def create_app(
+    repo: Repository, status: StatusFn | None = None, llm: LLMClient | None = None
+) -> FastAPI:
     """Build the app around a repository (MongoDB in production, a fake in tests).
 
     status returns the latest pipeline runs from PostgreSQL; None means PostgreSQL is not
-    configured, and /api/pipeline/status answers 503.
+    configured, and /api/pipeline/status answers 503. llm is the Gemini client for the
+    agent (agent.gemini_client()); None means no key is set, and /api/ask answers 503.
     """
     app = FastAPI(
         title="NYC Stay Lens API",
@@ -49,6 +52,7 @@ def create_app(repo: Repository, status: StatusFn | None = None) -> FastAPI:
     )
     app.state.repo = repo
     app.state.status = status
+    app.state.llm = llm
 
     # One error shape for every failure: {"error": "..."}; bad query values are 400.
     @app.exception_handler(StarletteHTTPException)

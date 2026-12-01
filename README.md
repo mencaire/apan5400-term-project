@@ -247,7 +247,7 @@ Full work packages: [docs/architecture.md §10](docs/architecture.md#10-implemen
 | D · load MongoDB + PostgreSQL (03) | Haosheng Cao | ✅ merged Nov 27 ([#8](https://github.com/mencaire/apan5400-term-project/pull/8)) |
 | E · API (`src/nycstay/api`, notebook 04) | Pinrui Chen | to do |
 | F · evidence (`analysis.py`, notebook 05) | Jinglin Zhu | to do |
-| G · LLM agent (`POST /api/ask`) | Minqi Peng | to do |
+| G · LLM agent (`POST /api/ask`, Gemini) | Minqi Peng | in review (`AskPanel.jsx` is in H) |
 | H · web page (`web/`) | Pinrui Chen, Jinglin Zhu | to do |
 
 What is in the databases after `make pipeline` (2026-09-14 snapshot, 311 window
@@ -280,13 +280,16 @@ call. Delete each TODO comment when the work under it is done.
 ### Minqi Peng: packages A (extract), B + C (Spark), G (agent), shared architecture
 
 A, B and C are done (extract, `transform/`, `areas.py`, notebooks 01–02, their tests).
-Still to do, package G:
+Package G (the agent) is written and in review:
 
-| File | To implement |
+| File | What it does |
 |---|---|
-| `src/nycstay/api/routes/ask.py` | `ask` (`POST /api/ask`) + a new agent module whose tools are the `Repository` methods |
-| `notebooks/04_api_demo.ipynb` | the FR7 `TODO` cell |
-| Tests | known-answer tests for the agent |
+| `src/nycstay/api/agent.py` | Gemini function-calling loop; its five tools wrap the `Repository` methods (validated arguments, at most `AGENT_MAX_ROWS` rows, `AGENT_MAX_STEPS` model calls) |
+| `src/nycstay/api/routes/ask.py` | `POST /api/ask` -> `{answer, tool_calls}`; 503 without `GEMINI_API_KEY`, 502 when Gemini fails |
+| `notebooks/04_api_demo.ipynb` | the FR7 cell asks two questions and prints the tool calls |
+| `tests/test_agent.py` | scripted-model tests (always run) and 4 known-answer questions against real Gemini: `NYCSTAY_LLM_TESTS=1 .venv/bin/python -m pytest tests/test_agent.py -m llm -q` |
+
+The agent needs `GEMINI_API_KEY` in `.env` (optional `GEMINI_MODEL`, default in `config.py`).
 
 ### Haosheng Cao: package D (load to MongoDB + PostgreSQL)
 

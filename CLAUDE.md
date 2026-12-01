@@ -78,6 +78,9 @@ is `api/schemas.py`, published at `/api/docs`. Full rationale: `docs/architectur
   in `extract/nyc311.KEEP_COLUMNS`.
 - Airbnb snapshot 2026-09-14 is primary. 2025-12-04 has no prices at all; use it only
   for comparison.
+- The agent (`api/agent.py`, `POST /api/ask`) uses Gemini via `google-genai`;
+  `GEMINI_API_KEY` in `.env` turns it on (503 without). Its tools only wrap `Repository`
+  methods. Tests marked `llm` call Gemini and run only with `NYCSTAY_LLM_TESTS=1`.
 - Commit hooks (nbstripout, ruff, 5 MB file limit) can modify files and stop a commit:
   `git add .` and commit again.
 
