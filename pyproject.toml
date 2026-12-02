@@ -23,6 +23,7 @@ dependencies = [
     "uvicorn[standard]>=0.30", # ASGI server that runs the FastAPI app
     "matplotlib>=3.11.2",     # charts in notebook 05
     "google-genai>=1.0",
+    "httpx>=0.27",
 ]
 
 [project.optional-dependencies]
@@ -35,7 +36,6 @@ dev = [
     "pytest>=8.2",
     "ruff>=0.6",
     "pre-commit>=3.7",
-    "httpx>=0.27",
 ]
 
 [tool.uv]
