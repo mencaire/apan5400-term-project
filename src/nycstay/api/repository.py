@@ -5,9 +5,8 @@ query functions as tools.
 Architecture: MongoDB (neighbourhoods, listings) -> Repository -> FastAPI routes. Must not
 import pyspark (the web app runs without Java). Every query passes
 max_time_ms=QUERY_TIMEOUT_MS (config.py), so a slow query fails fast instead of hanging
-the page; in production the connection uses the read-only user (sql/002, load/mongo.py).
-
-Skeleton: Weights and the Repository interface are kept; MongoRepository is stubs only.
+the page; in production the connection uses the read-only user created by
+load/mongo.create_readonly_user.
 """
 
 from __future__ import annotations

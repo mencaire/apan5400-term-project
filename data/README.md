@@ -1,6 +1,6 @@
 # Data lake (not in git)
 
-Each member keeps a local copy. Notebook 01 checks that the files below exist.
+Each machine keeps a local copy. Notebook 01 checks that the files below exist.
 
 ```
 data/
@@ -16,8 +16,8 @@ data/
 
 ## Getting the raw files
 
-**Team members:** download `inside_airbnb.zip` and `nyc_311.zip` from the
-[team Drive folder](https://drive.google.com/drive/folders/1D2O5Dr_J4bjW5INxzdQiNBDm6fd3txh7?usp=sharing),
+Download `inside_airbnb.zip` and `nyc_311.zip` from our
+[Google Drive copy](https://drive.google.com/drive/folders/1D2O5Dr_J4bjW5INxzdQiNBDm6fd3txh7?usp=sharing),
 put them in `data/raw/`, and unzip them there. See [Get the data](../README.md#get-the-data).
 
 **Where the files originally came from** (only for a new, deliberate refresh):
@@ -27,5 +27,5 @@ put them in `data/raw/`, and unzip them there. See [Get the data](../README.md#g
   Export → CSV, saved into `raw/nyc_311/<download date>/`, then set `NYC311_EXPORT_DATE`
   in `src/nycstay/config.py`. Spark filters it to the analysis window.
 
-Rule: a new download goes into a new dated folder, agreed with the team. Never overwrite
+Rule: a new download goes into a new dated folder. Never overwrite
 or edit raw files.

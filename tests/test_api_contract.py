@@ -1,7 +1,5 @@
-"""The API contract (routes, validation, error shape) works before any route is
-implemented, so the web page can be built against /api/docs from day one.
-
-These tests are not skipped: they check the FastAPI skeleton itself.
+"""The API contract: routes, query validation and the error shape, checked without a
+database (the page is built against the same contract, published at /api/docs).
 """
 
 import pytest

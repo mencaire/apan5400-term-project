@@ -68,8 +68,3 @@ extend-include = ["*.ipynb"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]
-
-[tool.ruff.lint.per-file-ignores]
-# Skeleton: notebook setup cells import the functions their TODO cells will call.
-# Delete this once the notebooks are implemented.
-"notebooks/*.ipynb" = ["F401"]

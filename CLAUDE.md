@@ -1,9 +1,8 @@
-# NYC Stay Lens: notes for Claude
+# NYC Stay Lens: notes for AI coding assistants
 
-APAN 5400 group project (4 people). Ranks NYC neighborhoods for 30+ night renters using
-Inside Airbnb listings and NYC 311 complaints. Present Dec 4, 2026 (slides + live demo);
-final code due Dec 14. The graded deliverable is the notebooks in `notebooks/` plus a .zip
-of the full repo (lecturer, Nov 23). Proposed v2 app layout: `docs/architecture-v2-proposal.md`.
+Ranks NYC neighborhoods for 30+ night renters using Inside Airbnb listings and NYC 311
+complaints. The notebooks in `notebooks/` are the main deliverable; they call the
+`nycstay` package in `src/nycstay/`.
 
 ## Commands
 
@@ -20,29 +19,19 @@ of the full repo (lecturer, Nov 23). Proposed v2 app layout: `docs/architecture-
 - Web build check: `cd web && npm run build`
 - Run a single test: `.venv/bin/python -m pytest tests/test_api.py -q`
 
-## Status: all packages merged except F
-
-Packages A–E, G and H are merged (Dec 1). Package F (evidence: `analysis.py`, notebook 05,
-the three `@skip_until_f` tests) is still a stub, owned by Jinglin Zhu and due with the
-Dec 14 submission; don't implement it unless the user asks for package F. Its TODOs carry
-the owner tag `# TODO(Jinglin Zhu, package F)`; keep those tags when editing. Once F is
-merged: delete the `per-file-ignores` block in `pyproject.toml` (notebook 05's setup cell
-imports what its TODO cells will call) and `docs/architecture.md` §10. Owners: README
-section "What each person implements".
-
 ## Architecture
 
 Pipeline: `01_extract` → `data/raw` → `02_transform_spark` → `data/curated` →
 `data/gold` (Parquet) → `03_load_databases` → MongoDB + PostgreSQL → FastAPI
-(`api/`, also run by `04_api_demo`) → the React page in `web/` (Vite, MapLibre map). Notebooks explain and call the `nycstay` package in `src/nycstay/`; they hold no
-real logic. Layers: `extract` → `transform` (the only Spark code) → `load` → `api`, plus
+(`api/`, also run by `04_api_demo`) → the React page in `web/` (Vite, MapLibre map).
+Notebooks explain and call the `nycstay` package in `src/nycstay/`; they hold no real
+logic. Layers: `extract` → `transform` (the only Spark code) → `load` → `api`, plus
 shared `config.py` (all paths, window, settings), `quality.py` (checks) and `areas.py`
 (km² per neighborhood). `05_evidence` + `analysis.py` (pandas) check the gold layer;
 livability is 311 complaints per km², not per listing (see that notebook).
-The page only displays data: ranking, scoring and filtering stay in Python/MongoDB
-(the graded part). `web/src/api.js` is the only file that calls the API; the contract
-is `api/schemas.py`, published at `/api/docs`. Full rationale: `docs/architecture.md`
-(v2 changes: `docs/architecture-v2-proposal.md`).
+The page only displays data: ranking, scoring and filtering stay in Python/MongoDB.
+`web/src/api.js` is the only file that calls the API; the contract is `api/schemas.py`,
+published at `/api/docs`. Full rationale: `docs/architecture.md`.
 
 ## Rules
 
@@ -52,7 +41,7 @@ is `api/schemas.py`, published at `/api/docs`. Full rationale: `docs/architectur
 - `api/` must not import pyspark (the web app runs without Java; the Docker image
   `docker/api.Dockerfile` leaves pyspark out, so an import would crash the demo).
 - MongoDB is the main serving store. PostgreSQL holds only metadata (`etl_run`,
-  `dq_check`) and `complaint_monthly`; the professor said it must not be the focus.
+  `dq_check`) and `complaint_monthly`; keep it small (big data tools are the focus).
 - Every pipeline notebook (01, 02, 03, 05) logs its run with `RunLogger` and gates on
   `run.check([...])`. 04 is a read-only demo and logs nothing.
 - Add packages with `uv add`, never `pip install`. Commit `pyproject.toml` + `uv.lock`.
@@ -86,6 +75,5 @@ is `api/schemas.py`, published at `/api/docs`. Full rationale: `docs/architectur
 
 ## More context
 
-`README.md` (overview, git workflow), `docs/setup.md` (team setup),
-`docs/architecture.md` (design), `PROJECT_CONTEXT.md` (decisions log, data profiles,
-deadlines). Read `PROJECT_CONTEXT.md` only when you need the history.
+`README.md` (overview, setup, data), `docs/setup.md` (setup per OS, troubleshooting),
+`docs/architecture.md` (design, key decisions).
