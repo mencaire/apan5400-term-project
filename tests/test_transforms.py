@@ -156,6 +156,8 @@ with a view",101,Alice,t,Chelsea,Manhattan,40.74,-73.99,Entire loft,Entire home/
 1,,1,[],$15.00,30,90,0,0,0,,,t
 3,No price,103,Cy,,Astoria,Queens,40.77,-73.93,Private room,Private room,\
 1,1,1,[],,30,90,0,0,0,,Exempt,f
+4,Lowercase license,104,Di,f,Astoria,Queens,40.77,-73.93,Private room,Private room,\
+1,1,1,[],$90.00,30,90,0,0,0,, ose-strreg-0000207,f
 """
 
 
@@ -188,8 +190,8 @@ def test_clean_listings_types_and_privacy(spark, raw_snapshot):
     df = clean_listings(spark, raw_snapshot)
     assert "host_id" not in df.columns and "host_name" not in df.columns
     rows = {r.id: r for r in df.collect()}
-    assert len(rows) == 3
-    loft, room, unpriced = rows[1], rows[2], rows[3]
+    assert len(rows) == 4
+    loft, room, unpriced, lowercase = rows[1], rows[2], rows[3], rows[4]
     assert loft.name == "Sunny loft\nwith a view"  # multi-line field kept in one row
     assert (loft.neighbourhood, loft.borough) == ("Chelsea", "Manhattan")
     assert loft.price == 1250.0 and loft.price_valid is True
@@ -202,6 +204,8 @@ def test_clean_listings_types_and_privacy(spark, raw_snapshot):
     assert room.bedrooms is None and room.is_registered is False
     assert unpriced.price is None and unpriced.price_valid is False
     assert unpriced.host_is_superhost is None
+    assert unpriced.is_registered is False  # "Exempt" is not a registration number
+    assert lowercase.is_registered is True  # " ose-strreg-…": trimmed, any case
 
 
 @pytest.mark.spark
