@@ -5,15 +5,15 @@ How the repository is organised and why. For setting up a laptop, see
 
 ## 1. Requirements that shaped the design
 
-| Requirement (course / professor) | Design answer |
+| Requirement | Design answer |
 |---|---|
-| End-to-end implementation in Python notebooks (highly recommended) | Four numbered notebooks are the pipeline; `make pipeline` runs 01-03 headless |
+| End-to-end implementation in Python notebooks | Five numbered notebooks tell the story; `make pipeline` runs the pipeline (01-03) headless |
 | Big data processing | PySpark over a 16 GB, 7.5M-row (in window) 311 export plus 10.9M calendar rows |
-| A data store chosen for the use case; "PostgreSQL should not be the main focus" | MongoDB is the serving store; PostgreSQL holds only metadata and one small fact table |
+| Data stores chosen for the use case, with big data tools (not SQL) at the centre | MongoDB is the serving store; PostgreSQL holds only metadata and one small fact table |
 | ETL with data quality | Medallion zones (raw → curated → gold), quality checks at every stage, logged runs |
 | Group of four working in parallel | Package split by stage, one owner per area, pinned environment, tests, pre-commit, CI on every pull request |
-| Live demo of an API or interface; the whole repo is submitted as a .zip (lecturer, Nov 23) | FastAPI with interactive docs at `/api/docs`, a React page in `web/`, and one Docker image for the demo (v2, see [architecture-v2-proposal.md](architecture-v2-proposal.md)) |
-| Scalability and cloud cost (30% of the rubric) | Each local component has a direct managed-cloud equivalent (section 8) |
+| Live demo of an API or web interface | FastAPI with interactive docs at `/api/docs`, a React page in `web/`, and one Docker image for the demo |
+| Scalability and cloud cost | Each local component has a direct managed-cloud equivalent (section 8) |
 
 ## 2. Pipeline
 
@@ -93,7 +93,7 @@ web/                 the page (Vite + React + MapLibre, JavaScript); only displa
 ```
 
 The page holds no business logic: ranking, scoring and filtering run in Python and
-MongoDB behind the API, so the graded implementation stays in Python. In the demo,
+MongoDB behind the API, so all the data engineering stays in Python. In the demo,
 FastAPI serves the built page (`web/dist`) and the API from one process on port 8000.
 
 We considered three options:
@@ -101,7 +101,7 @@ We considered three options:
 | Option | Pros | Cons |
 |---|---|---|
 | Logic only in notebooks | easy to start | copy-paste between notebooks, untestable, merge conflicts in JSON |
-| Spark jobs submitted from scripts (`spark-submit`) | production-like | the course asks for notebooks; harder to present results |
+| Spark jobs submitted from scripts (`spark-submit`) | production-like | harder to present results step by step than in notebooks |
 | **Hybrid (chosen)**: notebooks call a package | notebooks stay short and readable; logic is unit-tested and reused by the API | one more concept for teammates (edit `.py`, the notebook reloads it via `%autoreload`) |
 
 Rules that keep the layers clean:
@@ -180,7 +180,7 @@ container starts and again before every run.
 | Submission | `make submission`: the notebooks + `git archive` .zip of the repo |
 | One-command tasks | `Makefile`: `setup`, `up`, `doctor`, `pipeline`, `serve`, `web-dev`, `web-build`, `app`, `test`, `lint`, `submission` |
 
-## 8. Scaling path (for the scalability and cost section)
+## 8. Scaling path
 
 | Local component | Cloud equivalent | Changes needed |
 |---|---|---|
@@ -200,14 +200,13 @@ paged) instead of re-downloading the full export.
 | Source | What we took | What we left out |
 |---|---|---|
 | [Cookiecutter Data Science](https://cookiecutter-data-science.drivendata.org/) | immutable raw data, `data/{raw,…}` zones, numbered notebooks, code in an installable `src` package, Makefile | its `models/`, `reports/` folders (we have no ML model) |
-| [alexioannides/pyspark-example-project](https://github.com/alexioannides/pyspark-example-project) | transformations as pure functions separate from I/O, so they can be unit-tested with a local SparkSession | `spark-submit` job packaging (notebooks are the course format) |
+| [alexioannides/pyspark-example-project](https://github.com/alexioannides/pyspark-example-project) | transformations as pure functions separate from I/O, so they can be unit-tested with a local SparkSession | `spark-submit` job packaging (we present the pipeline as notebooks) |
 | [ekampf/PySpark-Boilerplate](https://github.com/ekampf/PySpark-Boilerplate) and the post [Best Practices Writing Production-Grade PySpark Jobs](https://medium.com/developerzen/best-practices-writing-production-grade-pyspark-jobs-cb688ac4d20f) | `jobs / shared / config / tests` split, which became `transform / quality / config / tests` | zip-based dependency shipping |
 | [ahmed-mohammed2001/Medallion-Architecture-DWH-on-PostgreSQL](https://github.com/ahmed-mohammed2001/Medallion-Architecture-DWH-on-PostgreSQL) | bronze / silver / gold naming and per-layer checks | putting all layers in PostgreSQL (ours live in Parquet; PostgreSQL is metadata only) |
 | [Thimeth29/Big_Data_Assignment02](https://github.com/Thimeth29/Big_Data_Assignment02) | a course-style Spark + database pipeline told through notebooks | logic inside notebook cells |
 | [Nitinx12/Walmart_DBT](https://github.com/Nitinx12/Walmart_DBT) | layered models and tests on every layer | dbt itself (a SQL-warehouse tool; our transforms are Spark) |
 | [nbstripout](https://github.com/kynan/nbstripout), [ruff-pre-commit](https://github.com/astral-sh/ruff-pre-commit), [pre-commit-hooks](https://github.com/pre-commit/pre-commit-hooks) | the pre-commit setup | n/a |
-
-| [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template) | FastAPI layout (`main.py`, `deps.py`, `routes/`, Pydantic models), a separate Node-built `frontend/`, Docker Compose with health checks, CI workflow | TypeScript, generated client, router and UI kit, auth, Traefik (too much to learn before Dec 4) |
+| [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template) | FastAPI layout (`main.py`, `deps.py`, `routes/`, Pydantic models), a separate Node-built `frontend/`, Docker Compose with health checks, CI workflow | TypeScript, generated client, router and UI kit, auth, Traefik (more than this project needs) |
 | [maplibre/maplibre-gl-js](https://github.com/maplibre/maplibre-gl-js), [visgl/react-map-gl](https://github.com/visgl/react-map-gl) | the map component | Mapbox (needs a key) |
 | [RyadAbdullahAlshwish/hybrid-elt-bigdata-pipeline](https://github.com/RyadAbdullahAlshwish/hybrid-elt-bigdata-pipeline) | `$jsonSchema` validation on MongoDB loads | its own orchestration script |
 
@@ -215,65 +214,13 @@ Deliberately not used: Airflow and dbt (setup cost outweighs the benefit for fou
 notebooks run by hand), and Delta Lake or Iceberg (plain Parquet is enough without
 concurrent writers).
 
-## 10. Implementation map (skeleton for the job split)
+## 10. Key decisions
 
-The code is a **skeleton**: the architecture, the interfaces and the setup are in place,
-and the pipeline logic is not written yet. Each stubbed function has its signature and a
-docstring saying what it must do, and raises `NotImplementedError`. Every API route
-answers 501, and every web component shows a placeholder. Each notebook keeps its markdown
-and setup cell; every step cell is a `# TODO` that names the functions to call.
-
-**Every stub is tagged with its owner**: `# TODO(Name, package X)` above each function or
-route, `// TODO(Name, package H)` above each web component, and `# TODO(Name, ...)` in each
-notebook cell. `git grep -n "TODO(Your Name"` lists your work; the README section "What
-each person implements" lists it by file.
-
-**Already in place (shared by everyone):** `config.py` (paths, window, thresholds),
-`quality.py` (checks), `load/postgres.py` (`connect`, `apply_schema`, `RunLogger`),
-`transform/spark.py` (`get_spark`), `load/mongo.py` (`get_db`, index plan),
-`api/repository.py` (`Weights`, `Repository` protocol), `doctor.py`, `sql/`,
-`docker-compose.yml`, `Makefile`. Added Nov 23 (v2): the FastAPI app (`api/main.py`,
-`deps.py`, `schemas.py`, route signatures and validation), `web/` (layout, state,
-`api.js`, `CreditsFooter`), `docker/api.Dockerfile`, CI, `scripts/make_submission.sh`.
-
-**Work packages.** The tests are the spec: they are skipped with a `pytestmark` line at
-the top of each file; delete that line when the module is done.
-
-| # | Package | Owner | Files to implement | Notebook | Tests to un-skip | Needs |
-|---|---|---|---|---|---|---|
-| A | Extract | Minqi Peng | `extract/airbnb.py`, `extract/nyc311.py` | 01 | `test_extract.py` (written) | the raw data |
-| B | Spark cleaning + spatial join | Minqi Peng | `transform/airbnb.py`, `transform/nyc311.py`, `transform/geo.py` | 02 §1–3 | `test_transforms.py` | A |
-| C | Gold scores + land area | Minqi Peng | `transform/scores.py`, `areas.py` | 02 §4 | `test_transforms.py`, `test_analysis.py` (areas) | B |
-| D | Load to MongoDB + PostgreSQL, read-only users, validators | Haosheng Cao | `load/mongo.py` stubs (incl. `json_schema`, `create_readonly_user`, `geometry` in neighbourhood docs), `load/postgres.py` (`load_complaint_monthly`, `latest_runs`, `create_readonly_role`) | 03 | `test_mongo_docs.py` | C (gold Parquet) |
-| E | API (FastAPI) | Pinrui Chen | `api/repository.py` (`MongoRepository`), `api/routes/` (all but `ask.py`) | 04 | `test_api.py` (`test_api_contract.py` must keep passing) | D (or the fake repo in the tests) |
-| F | Evidence | Jinglin Zhu | `analysis.py` | 05 | `test_analysis.py` (remove `@skip_until_f`) | C |
-| G | LLM agent chat (FR7) | Minqi Peng | `api/routes/ask.py` (`POST /api/ask`) and a new agent module whose tools are the `Repository` methods | 04 (FR7 cell) | `test_agent.py` (scripted model; known-answer questions with `-m llm`) | E's `Repository` |
-| H | Web page | Pinrui Chen, Jinglin Zhu | `web/src/App.jsx` and `components/`. Suggested split: Pinrui `Filters`, `RankTable`, `NeighbourhoodMap`, `StatusBadge`, `App.jsx`; Jinglin `ComplaintChart`, `ListingCards`, `ListingDetail`, `AskPanel` | none | none (CI builds it) | E's routes, or `/api/docs` + the fake repo |
-
-Owners follow the job split on proposal slide 11, updated Nov 23: the web page (H) moved
-out of E and is shared by Pinrui Chen and Jinglin Zhu, and extract (A) moved from Jinglin
-Zhu to Minqi Peng.
-
-**Evidence comes after the presentation.** F was planned for Nov 24–28, before the final
-deck; on Dec 1 it moved after the Dec 4 presentation, due with the Dec 14 submission. The
-deck doesn't use its charts: the conclusion slide quotes the per-km² finding as text and
-cites notebook 05. Each owner makes the
-slides for their own package and presents them; Jinglin Zhu also makes the introduction,
-business case and conclusion slides, keeps the deck template and does the final pass.
-Slide-by-slide owners and dates (owners' slides by Dec 1, final pass Dec 2, rehearsal
-Dec 3): README section "Final presentation (Dec 4)". F runs on the gold Parquet that `make pipeline`
-writes (C's output, done Nov 27).
-
-The interfaces let packages start in parallel: E can be built against the in-memory fake
-repository in `tests/test_api.py`, H against the route list at `/api/docs`, and D against
-small hand-made DataFrames, before the real gold data exists.
-
-**Promised in the proposal, now with a home in the code:** the map of the ranked
-neighborhoods (slide 6) is `NeighbourhoodMap.jsx` + `GET /api/map/neighbourhoods`
-(Pinrui); the credit footer (slide 8) is `CreditsFooter.jsx` (done); read-only database
-users are `create_readonly_user` / `create_readonly_role` (Haosheng); query timeouts are
-`QUERY_TIMEOUT_MS`, applied in `MongoRepository` (Pinrui) and the read-only PostgreSQL
-role (Haosheng).
-
-When everything is implemented, delete the `per-file-ignores` block in `pyproject.toml`
-(it allows the unused imports in the notebook setup cells) and this section.
+| Decision | Why |
+|---|---|
+| **Livability is 311 complaints per km² of land, not per 100 Airbnb listings** | The first full run showed that complaints per 100 listings mostly tracks how few listings an area has (rank correlation with the listing count −0.70): areas with one or two listings looked like the loudest in NYC, and busy Midtown looked like the quietest. Per km² the correlation is +0.63, for a real reason (Airbnbs and complaints both concentrate in dense areas). Notebook 05 keeps this comparison. |
+| **Livability counts all five complaint groups** (noise, sanitation, heat/hot water, rodents/pests, other) | Every score, chart and evidence number uses all five groups, so they stay comparable. The app's complaint chart still shows each group separately. |
+| **311 window: 24 whole months before the snapshot's month** (2024-09-01 to 2026-08-31) | Same moment as the listings, every month in the charts complete, each season counted twice. See the README section [Analysis period](../README.md#analysis-period). |
+| **The 2026-09-14 Airbnb snapshot is primary** | The 2025-12-04 snapshot was published without any prices, so it is used only for comparison. |
+| **MongoDB is the main store; PostgreSQL holds metadata** | One app page needs one document query; the run log and quality results are relational and small. |
+| **FastAPI + a separate React page instead of Flask templates** | The API contract is published at `/api/docs`, so the page and the API could be built in parallel; the page holds no business logic. |

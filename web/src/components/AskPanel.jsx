@@ -1,7 +1,6 @@
 // FR7. Ask the agent a question in plain English ("quiet private rooms under $120 in
 // Queens?"). Show the answer and, under it, the tool calls the agent made, so the user
 // can see which data the answer came from. Data: ask(question) -> {answer, tool_calls}.
-// Owner of the agent: Minqi Peng (package G); this panel is part of package H.
 //
 // Each question is answered on its own (the API keeps no chat history); earlier questions
 // stay on screen, newest first. Answers take several seconds (one Gemini call per step).

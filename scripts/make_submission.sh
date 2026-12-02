@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
-# Build the final submission (due Dec 14) in submission/:
+# Build the course submission in submission/:
 #   - nyc-stay-lens-<commit>.zip : the full repository at the current commit
 #   - 01_extract.ipynb ... 05_evidence.ipynb : the notebooks, uploaded separately
-# The lecturer asked for "the notebooks plus a zip of the full repository" (Nov 23).
 #
 # The zip comes from `git archive`, so it holds exactly the committed files: data/, .env,
 # .venv/ and web/node_modules/ can't end up in it. The notebooks are copied from your
 # working copy, because git stores them without outputs (nbstripout): run them first so
-# the graders see results. Usage: make submission
+# readers see results. Usage: make submission
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"

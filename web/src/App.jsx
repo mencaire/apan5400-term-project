@@ -4,9 +4,6 @@
 //   pick a listing      -> getListing(id)                        -> ListingDetail
 //   page load           -> getPipelineStatus(), getMapFeatures()  -> StatusBadge, map shapes
 //   ask a question      -> ask(question)                         -> AskPanel
-//
-// Skeleton: the layout and state are in place; components show what they must do.
-// Owners: Pinrui Chen and Jinglin Zhu (work package H, docs/architecture.md §10).
 import { useEffect, useState } from "react";
 import { DEFAULT_FILTERS, rankNeighbourhoods } from "./api.js";
 import AskPanel from "./components/AskPanel.jsx";

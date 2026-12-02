@@ -1,4 +1,4 @@
-"""Extract stage (package A). No network: HTTP calls go to a fake requests.Session."""
+"""Extract stage. No network: HTTP calls go to a fake requests.Session."""
 
 from __future__ import annotations
 
