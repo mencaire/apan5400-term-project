@@ -1,11 +1,7 @@
 """Exploratory analysis of the gold layer: does the livability measure mean what we think?
 
 The gold tables are small (one row per neighbourhood and room type), so this module uses
-pandas only and runs without Spark or Java. Notebook 05_evidence calls it.
-
-Still to do (package F, Jinglin Zhu): the three functions below. Not needed for the Dec 4
-slides (the deck quotes the per-km² finding as text and has no chart from here); due with
-the Dec 14 submission. Leave time to run notebook 05 before `make submission`. The tests in
+pandas only and runs without Spark or Java. Notebook 05_evidence calls it; the tests in
 tests/test_analysis.py are the spec.
 """
 
@@ -13,12 +9,19 @@ from __future__ import annotations
 
 import pandas as pd
 
+from nycstay import config
 
-# TODO(Jinglin Zhu, package F): implement livability_table; see the docstring.
-# The gold table has one row per neighbourhood x room type (514 rows, 223 neighbourhoods);
-# n_listings_all, n_complaints, area_km2 and complaints_per_km2 are the same on every row
-# of a neighbourhood, so keep one row each. complaints_per_100 = n_complaints /
-# n_listings_all * 100. Expect 223 rows.
+# Columns that are the same on every room-type row of a neighbourhood in the gold table.
+_NEIGHBOURHOOD_COLUMNS = [
+    "neighbourhood",
+    "borough",
+    "n_listings_all",
+    "n_complaints",
+    "area_km2",
+    "complaints_per_km2",
+]
+
+
 def livability_table(scores: pd.DataFrame) -> pd.DataFrame:
     """One row per neighbourhood: listings, complaints, and two ways to normalise them.
 
@@ -26,23 +29,32 @@ def livability_table(scores: pd.DataFrame) -> pd.DataFrame:
     (per 100 Airbnb listings, the dropped alternative, for comparison), area_km2,
     complaints_per_km2 (the measure the gold layer scores).
     """
-    raise NotImplementedError
+    table = (
+        scores[_NEIGHBOURHOOD_COLUMNS]
+        .drop_duplicates(subset="neighbourhood")
+        .reset_index(drop=True)
+    )
+    # A neighbourhood without listings has no per-listing rate (NaN, not a division error).
+    listings = table["n_listings_all"].where(table["n_listings_all"] > 0)
+    table["complaints_per_100"] = table["n_complaints"] / listings * 100
+    return table[
+        [
+            "neighbourhood",
+            "borough",
+            "n_listings_all",
+            "n_complaints",
+            "complaints_per_100",
+            "area_km2",
+            "complaints_per_km2",
+        ]
+    ]
 
 
-# TODO(Jinglin Zhu, package F): implement rank_correlation; see the docstring.
-# Rank both series with .rank(), then .corr() (Pearson on the ranks); no scipy needed.
 def rank_correlation(a: pd.Series, b: pd.Series) -> float:
     """Spearman rank correlation (Pearson on ranks), rounded to 2 places."""
-    raise NotImplementedError
+    return round(float(a.rank().corr(b.rank())), 2)
 
 
-# TODO(Jinglin Zhu, package F): implement price_vs_livability; see the docstring.
-# Take the scores rows for room_type with n_priced >= config.MIN_PRICED_LISTINGS, join
-# complaints_per_km2 from `livability` on neighbourhood, then compute both cutoffs on the
-# rows you kept: affordable = median_price <= their median; quiet = complaints_per_km2 <=
-# their config.QUIET_QUANTILE quantile. Import config here (from nycstay import config).
-# Return neighbourhood, borough, n_priced, median_price, complaints_per_km2, affordable,
-# quiet, so the notebook can count matches by borough.
 def price_vs_livability(
     scores: pd.DataFrame, livability: pd.DataFrame, room_type: str = "Entire home/apt"
 ) -> pd.DataFrame:
@@ -52,4 +64,16 @@ def price_vs_livability(
     "affordable" (median price at or below the median across neighbourhoods) and "quiet"
     (complaints_per_km2 in the lowest config.QUIET_QUANTILE). Sort by complaints_per_km2.
     """
-    raise NotImplementedError
+    kept = scores.loc[
+        (scores["room_type"] == room_type) & (scores["n_priced"] >= config.MIN_PRICED_LISTINGS),
+        ["neighbourhood", "borough", "n_priced", "median_price"],
+    ]
+    rows = kept.merge(
+        livability[["neighbourhood", "complaints_per_km2"]], on="neighbourhood", how="left"
+    )
+    # Both cutoffs come from the neighbourhoods kept for this room type.
+    price_cutoff = rows["median_price"].median()
+    quiet_cutoff = rows["complaints_per_km2"].quantile(config.QUIET_QUANTILE)
+    rows["affordable"] = rows["median_price"] <= price_cutoff
+    rows["quiet"] = rows["complaints_per_km2"] <= quiet_cutoff
+    return rows.sort_values("complaints_per_km2").reset_index(drop=True)
