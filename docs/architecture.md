@@ -254,13 +254,15 @@ Owners follow the job split on proposal slide 11, updated Nov 23: the web page (
 out of E and is shared by Pinrui Chen and Jinglin Zhu, and extract (A) moved from Jinglin
 Zhu to Minqi Peng.
 
-**Evidence comes before the final deck.** F runs Nov 24–28, as soon as C writes the gold
-tables, and the final deck (Nov 28–Dec 3) is built on its charts. Each owner makes the
+**Evidence comes after the presentation.** F was planned for Nov 24–28, before the final
+deck; on Dec 1 it moved after the Dec 4 presentation, due with the Dec 14 submission. The
+deck doesn't use its charts: the conclusion slide quotes the per-km² finding as text and
+cites notebook 05. Each owner makes the
 slides for their own package and presents them; Jinglin Zhu also makes the introduction,
 business case and conclusion slides, keeps the deck template and does the final pass.
 Slide-by-slide owners and dates (owners' slides by Dec 1, final pass Dec 2, rehearsal
-Dec 3): README section "Final presentation (Dec 4)". F can start earlier on the gold Parquet from the Nov 9 prototype run
-(shared outside git, since `data/` is never committed) and rerun on C's output.
+Dec 3): README section "Final presentation (Dec 4)". F runs on the gold Parquet that `make pipeline`
+writes (C's output, done Nov 27).
 
 The interfaces let packages start in parallel: E can be built against the in-memory fake
 repository in `tests/test_api.py`, H against the route list at `/api/docs`, and D against

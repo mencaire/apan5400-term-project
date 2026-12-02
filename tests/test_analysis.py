@@ -4,9 +4,10 @@ import pytest
 from nycstay.analysis import livability_table, price_vs_livability, rank_correlation
 from nycstay.areas import KM_PER_DEG_LAT, KM_PER_DEG_LON, neighbourhood_areas
 
-# Skeleton: the package F tests below are the spec for analysis.py, not written yet.
-# Remove `@skip_until_f` from each one once analysis.py is implemented. (The areas test
-# is package C and already runs.)
+# TODO(Jinglin Zhu, package F): the three tests marked @skip_until_f are the spec for
+# analysis.py. Remove the marker from each test as you implement its function, then delete
+# skip_until_f and this comment. Run: .venv/bin/python -m pytest tests/test_analysis.py -q
+# (The areas test is package C and already runs.)
 skip_until_f = pytest.mark.skip(reason="skeleton: package F (analysis) not implemented yet")
 
 
