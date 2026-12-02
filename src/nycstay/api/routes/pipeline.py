@@ -1,6 +1,6 @@
 """FR8: pipeline status from PostgreSQL (latest run per notebook).
 
-Skeleton: answers 501 until package E implements it. get_status already answers 503
+Reads the latest_run view through the read-only PostgreSQL role; get_status answers 503
 when PostgreSQL is not configured.
 """
 

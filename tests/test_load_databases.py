@@ -120,6 +120,14 @@ def test_neighbourhood_docs_load_with_geo_index(mdb):
     assert hit["_id"] == "astoria"
 
 
+def test_replace_collection_refuses_empty_load(mdb):
+    mongo.replace_collection(mdb, "listings", [_listing(1)], [])
+    with pytest.raises(ValueError, match="no documents"):
+        mongo.replace_collection(mdb, "listings", [], [])
+    assert mdb.listings.count_documents({}) == 1  # live data kept
+    assert "listings_staging" not in mdb.list_collection_names()
+
+
 def test_neighbourhood_validator_requires_geometry(mdb):
     doc = {"_id": "astoria", "name": "Astoria", "borough": "Queens", "room_types": []}
     with pytest.raises(ValueError):
@@ -188,9 +196,16 @@ def test_readonly_role_selects_only_with_timeout(pg_dsn, pg):
     postgres.create_readonly_role(pg, "nycstay_test_ro", "first-pass")
     postgres.create_readonly_role(pg, "nycstay_test_ro", "pw-2")  # idempotent; new password
     ro_dsn = make_conninfo(pg_dsn, user="nycstay_test_ro", password="pw-2")
-    with psycopg.connect(ro_dsn) as ro:
-        assert ro.execute("SELECT count(*) FROM complaint_monthly").fetchone()[0] == 2
-        timeout = "SELECT setting FROM pg_settings WHERE name = 'statement_timeout'"  # in ms
-        assert ro.execute(timeout).fetchone()[0] == str(QUERY_TIMEOUT_MS)
-        with pytest.raises(psycopg.errors.ReadOnlySqlTransaction):
-            ro.execute("DELETE FROM complaint_monthly")
+    try:
+        with psycopg.connect(ro_dsn) as ro:
+            assert ro.execute("SELECT count(*) FROM complaint_monthly").fetchone()[0] == 2
+            timeout = "SELECT setting FROM pg_settings WHERE name = 'statement_timeout'"  # ms
+            assert ro.execute(timeout).fetchone()[0] == str(QUERY_TIMEOUT_MS)
+            with pytest.raises(psycopg.errors.ReadOnlySqlTransaction):
+                ro.execute("DELETE FROM complaint_monthly")
+    finally:
+        # Roles are server-wide: revoke its grants in this database, then drop it.
+        pg.rollback()
+        pg.execute("DROP OWNED BY nycstay_test_ro")
+        pg.execute("DROP ROLE nycstay_test_ro")
+        pg.commit()

@@ -8,11 +8,10 @@
   background: var(--paper);
 }
 body { margin: 0; }
-.app header, .app > .todo, .credits { padding: 12px 20px; border-bottom: 1px solid var(--line); }
+.app header, .credits { padding: 12px 20px; border-bottom: 1px solid var(--line); }
 .app header { display: flex; gap: 12px; align-items: baseline; }
 .app main { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 12px 20px; }
 .app main > section { display: flex; flex-direction: column; gap: 12px; }
-.todo { color: var(--muted); font-size: 13px; border: 1px dashed var(--line); padding: 8px; }
 .credits { color: var(--muted); font-size: 12px; border-top: 1px solid var(--line); }
 @media (max-width: 800px) { .app main { grid-template-columns: 1fr; } }
 .filters { display: flex; flex-wrap: wrap; gap: 14px 22px; padding: 14px 20px;

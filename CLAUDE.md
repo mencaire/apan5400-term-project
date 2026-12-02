@@ -20,15 +20,15 @@ of the full repo (lecturer, Nov 23). Proposed v2 app layout: `docs/architecture-
 - Web build check: `cd web && npm run build`
 - Run a single test: `.venv/bin/python -m pytest tests/test_api.py -q`
 
-## Status: skeleton
+## Status: all packages merged except F
 
-The code is interfaces only until the team splits the work (decided Nov 9). Stubbed
-functions raise `NotImplementedError`, API routes return 501, notebook step cells are
-`# TODO`s, and tests for stubbed modules are skipped with a `pytestmark` line. Don't fill
-in a stub unless the user asks for that package. Each stub has an owner tag right above
-it (`# TODO(Name, package X)`, `// TODO(...)` in `web/`); keep those tags when editing.
-Work packages and owners: `docs/architecture.md` §10 and the README section "What each
-person implements".
+Packages A–E, G and H are merged (Dec 1). Package F (evidence: `analysis.py`, notebook 05,
+the three `@skip_until_f` tests) is still a stub, owned by Jinglin Zhu and due with the
+Dec 14 submission; don't implement it unless the user asks for package F. Its TODOs carry
+the owner tag `# TODO(Jinglin Zhu, package F)`; keep those tags when editing. Once F is
+merged: delete the `per-file-ignores` block in `pyproject.toml` (notebook 05's setup cell
+imports what its TODO cells will call) and `docs/architecture.md` §10. Owners: README
+section "What each person implements".
 
 ## Architecture
 

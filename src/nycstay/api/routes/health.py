@@ -1,8 +1,7 @@
 """Health check for Docker and the 5-second check before the demo.
 
-Skeleton: answers 501 until package E implements it: repo.ping() for MongoDB and one
-status() call for PostgreSQL; "ok" when both answer, "degraded" otherwise (still 200, so
-the page can show which store is down).
+repo.ping() for MongoDB and one status() call for PostgreSQL; "ok" when both answer,
+"degraded" otherwise (still 200, so the page can show which store is down).
 """
 
 from __future__ import annotations

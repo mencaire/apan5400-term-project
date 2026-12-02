@@ -1,7 +1,7 @@
 """FR1, FR2, FR5: neighbourhood ranking, detail, complaint trend, registration share.
 
-Skeleton: signatures, validation and response models are the contract; each body
-answers 501 until package E implements it (call the Repository, 404 when it returns None).
+Signatures, validation and response models are the contract (api/schemas.py); each route
+calls the Repository (read-only MongoDB user) and answers 404 when it returns None.
 """
 
 from __future__ import annotations

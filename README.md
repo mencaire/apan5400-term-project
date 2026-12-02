@@ -297,30 +297,17 @@ The agent needs `GEMINI_API_KEY` in `.env` (optional `GEMINI_MODEL`, default in 
 
 Done (merged Nov 27): `load/mongo.py`, `load/postgres.py`, notebook 03, and
 `tests/test_mongo_docs.py` + `tests/test_load_databases.py` (the latter run against the
-real databases and skip when `make up` isn't running). Small follow-ups from the review,
-none blocking:
-
-- `test_readonly_role_selects_only_with_timeout` should drop its `nycstay_test_ro` role
-  when it finishes.
-- Add the API's read-only connection strings to `config.Settings`, so notebook 03 and
-  the API read `API_*` from one place.
-- Optional: `replace_collection` should refuse to swap in an empty collection.
+real databases and skip when `make up` isn't running). The three review follow-ups were
+done Dec 1: the PostgreSQL read-only role test drops its role, notebook 03 reads the API
+users from `config.get_settings()`, and `replace_collection` refuses an empty load.
 
 ### Pinrui Chen: package E (API), H (web page, with Jinglin)
 
-| File | To implement |
-|---|---|
-| `src/nycstay/api/repository.py` (`MongoRepository`) | `rank_neighbourhoods`, `neighbourhood`, `search_listings`, `listing`, `compliance`, `map_features`, `ping` (pass `max_time_ms=QUERY_TIMEOUT_MS` on every query). The data is loaded: connect as the read-only user (`API_MONGO_*`; it lives in the `admin` database, so the URI has the same shape as `MONGO_*`). Listing `_id` is a string; the neighbourhood listing count is `n_listings`. |
-| `src/nycstay/api/routes/neighbourhoods.py` | `rank_neighbourhoods`, `neighbourhood`, `complaints`, `map_features`, `compliance` |
-| `src/nycstay/api/routes/listings.py` | `search_listings`, `listing` |
-| `src/nycstay/api/routes/pipeline.py`, `routes/health.py` | `pipeline_status`, `health` |
-| `web/src/App.jsx` | load the data into the page state |
-| `web/src/components/Filters.jsx`, `RankTable.jsx`, `NeighbourhoodMap.jsx`, `StatusBadge.jsx` | filters and weights, ranking table (FR1), map, pipeline badge (FR8) |
-| `notebooks/04_api_demo.ipynb` | every `TODO` cell except FR7 |
-| Tests | un-skip `tests/test_api.py` (`tests/test_api_contract.py` already passes and must keep passing) |
-
-The web split between Pinrui and Jinglin is a suggestion; swap components freely, but
-keep one owner per file. `web/src/api.js` (all API calls) and `CreditsFooter.jsx` are done.
+Done (merged Dec 1, [#12](https://github.com/mencaire/apan5400-term-project/pull/12)): `MongoRepository` in `api/repository.py` (read-only
+user, `QUERY_TIMEOUT_MS` on every query), every route in `api/routes/` except `ask.py`,
+notebook 04, `tests/test_api.py`, and the page's `App.jsx`, `Filters`, `RankTable`,
+`NeighbourhoodMap` and `StatusBadge`. Jinglin's `ComplaintChart`, `ListingCards` and
+`ListingDetail` followed in [#14](https://github.com/mencaire/apan5400-term-project/pull/14).
 
 ## Git workflow: branch → pull request → main
 
