@@ -99,6 +99,11 @@ class Settings:
     spark_driver_memory: str
     api_postgres_dsn: str
     api_mongo_uri: str
+    # The read-only users themselves (unquoted), for notebook 03 to create them
+    api_postgres_user: str = "nycstay_api"
+    api_postgres_password: str = "change-me-too"
+    api_mongo_user: str = "nycstay_api"
+    api_mongo_password: str = "change-me-too"
     gemini_api_key: str | None = None
 
 
@@ -115,10 +120,14 @@ def get_settings() -> Settings:
     mongo_host = os.getenv("MONGO_HOST", "localhost")
     mongo_port = os.getenv("MONGO_PORT", "27018")
 
-    api_pg_user = quote_plus(os.getenv("API_POSTGRES_USER", "nycstay_api"))
-    api_pg_password = quote_plus(os.getenv("API_POSTGRES_PASSWORD", "change-me-too"))
-    api_mongo_user = quote_plus(os.getenv("API_MONGO_USER", "nycstay_api"))
-    api_mongo_password = quote_plus(os.getenv("API_MONGO_PASSWORD", "change-me-too"))
+    # Defaults match .env.example, for a .env made before these variables existed
+    api_pg_user_raw = os.getenv("API_POSTGRES_USER", "nycstay_api")
+    api_pg_password_raw = os.getenv("API_POSTGRES_PASSWORD", "change-me-too")
+    api_mongo_user_raw = os.getenv("API_MONGO_USER", "nycstay_api")
+    api_mongo_password_raw = os.getenv("API_MONGO_PASSWORD", "change-me-too")
+    api_pg_user, api_pg_password = quote_plus(api_pg_user_raw), quote_plus(api_pg_password_raw)
+    api_mongo_user = quote_plus(api_mongo_user_raw)
+    api_mongo_password = quote_plus(api_mongo_password_raw)
 
     return Settings(
         postgres_dsn=f"postgresql://{pg_user}:{pg_password}@{pg_host}:{pg_port}/{pg_db}",
@@ -133,6 +142,10 @@ def get_settings() -> Settings:
             f"mongodb://{api_mongo_user}:{api_mongo_password}"
             f"@{mongo_host}:{mongo_port}/?authSource=admin"
         ),
+        api_postgres_user=api_pg_user_raw,
+        api_postgres_password=api_pg_password_raw,
+        api_mongo_user=api_mongo_user_raw,
+        api_mongo_password=api_mongo_password_raw,
         gemini_api_key=os.getenv("GEMINI_API_KEY") or None,
     )
 

@@ -1,6 +1,6 @@
 """FR3, FR4: listing search and listing detail.
 
-Skeleton: each body answers 501 until package E implements it.
+Each route calls the Repository (read-only MongoDB user); an unknown listing is a 404.
 """
 
 from __future__ import annotations

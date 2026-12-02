@@ -379,8 +379,8 @@ def replace_collection(
     """Load docs into <name>_staging (created with validator=json_schema(name)) in
     batches, build indexes, then rename over <name>.
 
-    Returns the number of documents loaded. If a document fails the validator, raises
-    ValueError naming it, and the live collection is left as it was.
+    Returns the number of documents loaded. If a document fails the validator, or there
+    are no documents at all, raises ValueError and the live collection is left as it was.
     """
     staging_name = f"{name}_staging"
     db.drop_collection(staging_name)
@@ -403,6 +403,8 @@ def replace_collection(
                     f"{name}: document {bad.get('_id')!r} rejected by the database: {details}"
                 ) from exc
             count += len(batch)
+        if count == 0:  # an empty gold file must not wipe the data the app serves
+            raise ValueError(f"{name}: no documents to load; the live collection is unchanged")
         if indexes:
             staging.create_indexes(indexes)  # e.g. a 2dsphere index rejects a broken polygon
     except Exception:
