@@ -6,7 +6,7 @@ const number = (value) => value == null ? "—" : Math.round(value).toLocaleStri
 
 export default function RankTable({ rows, selectedId, onSelect }) {
   return (
-    <section className="panel">
+    <section className="panel rank-panel">
       <h2>Best matches</h2>
       <p className="muted">Scores compare neighborhoods within the selected room type.</p>
       {rows.length === 0 ? (
