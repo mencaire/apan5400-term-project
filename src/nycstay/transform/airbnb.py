@@ -56,7 +56,7 @@ def clean_listings(spark: SparkSession, snapshot: str) -> DataFrame:
     Keep LISTING_COLUMNS; rename neighbourhood_cleansed -> neighbourhood and
     neighbourhood_group_cleansed -> borough; parse price and add price_valid
     (config.PRICE_MIN..PRICE_MAX); parse amenities to array<string>; replace host_id with
-    host_key = sha2(host_id) (PII); add is_registered (license starts with "OSE-STRREG")
+    host_key = sha2(host_id) (PII); add is_registered (license starts with "OSE-STRREG", any case)
     and snapshot_date.
     """
     df = _read(spark, snapshot, "listings.csv.gz").select(*LISTING_COLUMNS)
@@ -71,8 +71,9 @@ def clean_listings(spark: SparkSession, snapshot: str) -> DataFrame:
         "price_valid": F.coalesce(price.between(config.PRICE_MIN, config.PRICE_MAX), F.lit(False)),
         "amenities": F.from_json("amenities", "array<string>"),
         "host_key": F.sha2(F.col("host_id"), 256),  # pseudonymous host id
+        # Case-insensitive: 19 hosts in the 2026-09-14 snapshot typed "ose-strreg-…".
         "is_registered": F.coalesce(
-            F.trim(F.col("license")).startswith(REGISTRATION_PREFIX), F.lit(False)
+            F.upper(F.trim(F.col("license"))).startswith(REGISTRATION_PREFIX), F.lit(False)
         ),
         "snapshot_date": F.lit(snapshot).cast("date"),
     }
