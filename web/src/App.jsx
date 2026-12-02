@@ -52,19 +52,19 @@ export default function App() {
       {rankError && <p className="app-error" role="alert">Ranking unavailable: {rankError}</p>}
       {loading && <p className="app-notice" role="status">Loading neighborhoods…</p>}
       <main>
-        <section className="left">
-          <RankTable rows={ranking} selectedId={selectedId} onSelect={setSelectedId} />
-        </section>
-        <section className="right">
-          <NeighbourhoodMap ranking={ranking} selectedId={selectedId} onSelect={setSelectedId} />
+        <RankTable rows={ranking} selectedId={selectedId} onSelect={setSelectedId} />
+        <NeighbourhoodMap ranking={ranking} selectedId={selectedId} onSelect={setSelectedId} />
+        <div className="wide">
           <ComplaintChart neighbourhoodId={selectedId} />
+        </div>
+        <div className="wide">
           <ListingCards
             neighbourhoodId={selectedId}
             filters={filters}
             onSelect={setListingId}
           />
-          <ListingDetail listingId={listingId} onClose={() => setListingId(null)} />
-        </section>
+        </div>
+        <ListingDetail listingId={listingId} onClose={() => setListingId(null)} />
       </main>
       <AskPanel />
       <CreditsFooter />
