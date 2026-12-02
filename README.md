@@ -245,10 +245,10 @@ Full work packages: [docs/architecture.md §10](docs/architecture.md#10-implemen
 | B · Spark cleaning + 311 neighborhood join (02 §1–3) | Minqi Peng | ✅ merged Nov 23 ([#6](https://github.com/mencaire/apan5400-term-project/pull/6)) |
 | C · gold tables, scores, land area (02 §4) | Minqi Peng | ✅ merged Nov 23 ([#7](https://github.com/mencaire/apan5400-term-project/pull/7)); 311 window moved to whole months Nov 27 ([#10](https://github.com/mencaire/apan5400-term-project/pull/10)) |
 | D · load MongoDB + PostgreSQL (03) | Haosheng Cao | ✅ merged Nov 27 ([#8](https://github.com/mencaire/apan5400-term-project/pull/8)) |
-| E · API (`src/nycstay/api`, notebook 04) | Pinrui Chen | to do |
-| F · evidence (`analysis.py`, notebook 05) | Jinglin Zhu | to do |
-| G · LLM agent (`POST /api/ask`, Gemini) | Minqi Peng | in review, with `AskPanel.jsx` (from H) |
-| H · web page (`web/`) | Pinrui Chen, Jinglin Zhu | to do |
+| E · API (`src/nycstay/api`, notebook 04) | Pinrui Chen | ✅ merged Dec 1 ([#12](https://github.com/mencaire/apan5400-term-project/pull/12)) |
+| F · evidence (`analysis.py`, notebook 05) | Jinglin Zhu | to do: after Dec 4, before the Dec 14 submission (not needed for the slides) |
+| G · LLM agent (`POST /api/ask`, Gemini) | Minqi Peng | ✅ merged Dec 1 ([#13](https://github.com/mencaire/apan5400-term-project/pull/13)), with `AskPanel.jsx` (from H) |
+| H · web page (`web/`) | Pinrui Chen, Jinglin Zhu | ✅ merged Dec 1 ([#12](https://github.com/mencaire/apan5400-term-project/pull/12), [#14](https://github.com/mencaire/apan5400-term-project/pull/14)) |
 
 What is in the databases after `make pipeline` (2026-09-14 snapshot, 311 window
 2024-09-01 to 2026-08-31): MongoDB `neighbourhoods` 223 documents (each with a map shape
@@ -267,14 +267,16 @@ call. Delete each TODO comment when the work under it is done.
 
 ### Jinglin Zhu: packages F (evidence), H (web page, with Pinrui)
 
+H is done: `ComplaintChart`, `ListingCards` and `ListingDetail` merged Dec 1
+([#14](https://github.com/mencaire/apan5400-term-project/pull/14)); `AskPanel` was done by Minqi with package G. What is left is F, due with
+the Dec 14 submission. The Dec 4 deck doesn't need its charts (the conclusion slide quotes
+the per-km² finding as text, citing notebook 05), so start after the presentation and leave
+time to run notebook 05 before `make submission`. Each `TODO` says what to do.
+
 | File | To implement |
 |---|---|
 | `src/nycstay/analysis.py` | `livability_table`, `rank_correlation`, `price_vs_livability` |
-| `web/src/components/ComplaintChart.jsx` | monthly complaint chart (FR2, recharts) |
-| `web/src/components/ListingCards.jsx` | listings that fit the filters (FR3) |
-| `web/src/components/ListingDetail.jsx` | one listing with amenities and reviews (FR4) |
-| `web/src/components/AskPanel.jsx` | the agent chat panel (FR7): done Dec 1 by Minqi with package G |
-| `notebooks/05_evidence.ipynb` | every `TODO` cell |
+| `notebooks/05_evidence.ipynb` | every `TODO` cell: load + checks, the two correlations, two scatter plots, affordable-and-quiet count by borough, price vs complaints chart and a short finding |
 | Tests | in `tests/test_analysis.py`, remove `@skip_until_f` from the three analysis tests (the `areas` test already runs) |
 
 ### Minqi Peng: packages A (extract), B + C (Spark), G (agent), shared architecture
@@ -421,7 +423,7 @@ months.
 
 ## Final presentation (Dec 4): who makes which slide
 
-The deck has **at most 10 slides** and must cover everything the course lists:
+The deck has **at most 12 slides** (limit confirmed Dec 1) and must cover everything the course lists:
 background and problem, data sources and procurement, design choices and the reasons for
 each technology, data quality, licensing, scalability, conclusion and future
 recommendations, plus a live demo. Every member presents. **Jinglin Zhu** makes the
@@ -449,18 +451,18 @@ the slides for their own packages.**
 
 | When | What |
 |---|---|
-| Nov 24-28 | evidence charts (F) and the first gold data, so slides use real numbers (gold data and databases: done Nov 27) |
+| Nov 24-28 | the first gold data, so slides use real numbers (gold data and databases: done Nov 27); the evidence notebook (F) moved after Dec 4, the deck quotes its finding as text |
 | by Mon Dec 1 | every owner's slides in the master deck |
 | Tue Dec 2 | Jinglin's final pass (consistent style, numbers checked against the notebooks) |
 | Wed Dec 3 | full rehearsal with the live demo; record the fallback video |
 | Thu Dec 4, morning | deck submitted (due that morning for every group), then present |
 
-The final deck goes into the Dec 14 submission too (max 10 slides).
+The final deck goes into the Dec 14 submission too (max 12 slides).
 
 ## Final submission (Dec 14)
 
 The lecturer asked for **the notebooks plus a .zip of the full repository** (Nov 23), and
-the PowerPoint deck (max 10 slides). Run the notebooks so they show their outputs, commit
+the PowerPoint deck (max 12 slides). Run the notebooks so they show their outputs, commit
 everything, then:
 
 ```bash
